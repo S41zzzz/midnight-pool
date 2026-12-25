@@ -190,6 +190,7 @@ function startGame(): void {
   let cpuSteps: Generator<PlannedShot | null, PlannedShot> | null = null;
   let cpuBest: PlannedShot | null = null;
   let shotStartedAt = 0;
+  let cpuPump = 0;
   const cpuBusy = () => cpuTurn.phase !== "idle";
 
   const humanTurn = () => match.mode === "solo" || match.current === 0;
@@ -471,6 +472,19 @@ function startGame(): void {
       announcement: "Computer's turn. Computer is thinking.",
     };
     refreshControls();
+    scheduleComputerPump();
+  };
+
+  /** Advance the computer on the clock, even when a slow frame delays the next draw. */
+  const scheduleComputerPump = () => {
+    if (cpuPump) return;
+    const step = () => {
+      cpuPump = 0;
+      if (!cpuBusy() || shotActive) return;
+      tickComputer(performance.now());
+      if (cpuBusy() && !shotActive) cpuPump = window.setTimeout(step, 32);
+    };
+    cpuPump = window.setTimeout(step, 32);
   };
 
   const applyComputerPlacement = () => {

@@ -45,7 +45,7 @@ The table keeps a retro pixel feel with finer detail: wood grain, bevelled rails
 
 Sound starts after Play, or after the first tap if the title screen is already gone. Music, bar noise, and game sounds each have a remembered switch. The lounge music and the bar murmur are generated in the browser, sit under the ball sounds, fade in, and pause while the tab is hidden.
 
-On a phone held upright, the long side of the table runs up the screen. A coarse pointer or a narrow window uses a smaller shadow map and slightly simpler ball meshes. The pixel ratio still follows the screen, capped at 2.
+On a phone held upright, the long side of the table runs up the screen. A coarse pointer or a narrow window uses a smaller shadow map, slightly simpler ball meshes, and a pixel ratio capped at 1.25. A wide window still follows the screen, capped at 2.
 
 ## 8-ball
 
@@ -147,6 +147,7 @@ Textures, ball numbers, the bar, music, and sounds are generated in code. The lo
 - A free ball with english does not curve. The curve shows up when the ball meets a rail.
 - Pocket mouths and jaws are simplified circles and gaps, not the exact rubber profile of a tournament table.
 - Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again. On a phone the balls are small, so the colour and the stripe band matter more than the number.
+- On a short landscape screen the top view fits the whole table, so the balls stay small. Stripe bands still show, but the numbers are hard to read.
 - On a short landscape screen the menu scrolls to reach Restart and Close.
 - The physics view predicts with the same stepper, sampled along the path. It is a guide for the shot you are lining up, not a second rules engine.
 - On a slow frame the game catches up in fixed steps, capped so a background tab does not jump minutes ahead.

@@ -309,7 +309,7 @@ export class BarRoom {
   private readonly behindOnly = new THREE.Group();
   private time = 0;
 
-  constructor() {
+  constructor(quality: "high" | "low" = "high") {
     const panel = woodPanel();
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 14),
@@ -585,10 +585,32 @@ export class BarRoom {
     addGlass(-0.08, -side, "pint");
     addGlass(0.7, -side, "tumbler");
 
-    const glow = new THREE.PointLight("#ffc48a", 1.1, 4.2);
-    glow.position.set(1.4, 0.9, 0);
-    this.behindOnly.add(glow);
+    if (quality === "high") {
+      const glow = new THREE.PointLight("#ffc48a", 1.1, 4.2);
+      glow.position.set(1.4, 0.9, 0);
+      this.behindOnly.add(glow);
+    }
     this.group.add(this.behindOnly);
+    if (quality === "low") this.flattenMaterials();
+  }
+
+  /** Phones draw the bar unlit so a slowed device can keep the table moving. */
+  private flattenMaterials(): void {
+    this.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const current = object.material;
+      if (!(current instanceof THREE.MeshStandardMaterial)) return;
+      object.material = new THREE.MeshBasicMaterial({
+        color: current.color,
+        map: current.map,
+        transparent: current.transparent,
+        opacity: current.opacity,
+        side: current.side,
+        depthWrite: current.depthWrite,
+        fog: false,
+      });
+      current.dispose();
+    });
   }
 
   update(dt: number, cameraMode: "behind" | "top", reducedMotion: boolean): void {

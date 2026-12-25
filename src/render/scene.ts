@@ -118,7 +118,7 @@ export class PoolScene {
   private readonly pathGroup = new THREE.Group();
   private readonly overlay = new THREE.Scene();
   private readonly overlayPaths = new THREE.Group();
-  private readonly bar = new BarRoom();
+  private readonly bar: BarRoom;
   private readonly ghost: THREE.Mesh;
   private readonly canvas: HTMLCanvasElement;
   private readonly quality: "high" | "low";
@@ -133,13 +133,16 @@ export class PoolScene {
   private lastTable: TableState | null = null;
   private viewOffsetX = 0;
   private viewOffsetY = 0;
+  private readonly scratch = new THREE.Vector3();
+  private readonly debugFrame = new URLSearchParams(window.location.search).get("e2e") === "1";
 
   constructor(canvas: HTMLCanvasElement, quality: "high" | "low") {
     this.canvas = canvas;
     this.quality = quality;
+    this.bar = new BarRoom(quality);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: this.quality === "high",
       alpha: false,
       powerPreference: "high-performance",
     });
@@ -147,8 +150,8 @@ export class PoolScene {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
-    // Full device pixels, capped, so balls and the aim guide stay readable.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Phones stay a bit softer so a slowed device can keep the table moving.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === "high" ? 2 : 1.25));
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 30);
     this.scene.background = new THREE.Color("#100c09");
@@ -242,7 +245,7 @@ export class PoolScene {
     lamp.position.set(0, 2.45, 0);
     lamp.target.position.set(0, 0, 0);
     lamp.castShadow = true;
-    const shadowSize = this.quality === "high" ? 1024 : 512;
+    const shadowSize = this.quality === "high" ? 1024 : 256;
     lamp.shadow.mapSize.set(shadowSize, shadowSize);
     lamp.shadow.bias = -0.00035;
     lamp.shadow.radius = this.quality === "high" ? 5 : 3;
@@ -812,7 +815,7 @@ export class PoolScene {
     width: number,
     height: number,
   ): { x: number; y: number } | null {
-    const point = new THREE.Vector3(x, y, z).project(this.camera);
+    const point = this.scratch.set(x, y, z).project(this.camera);
     if (point.z < -1 || point.z > 1) return null;
     return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
   }
@@ -837,7 +840,7 @@ export class PoolScene {
       [ball.x, BALL_RADIUS * 2, ball.y],
     ];
     for (const [x, y, z] of samples) {
-      const point = new THREE.Vector3(x, y, z).project(this.camera);
+      const point = this.scratch.set(x, y, z).project(this.camera);
       if (point.z < -1 || point.z > 1) continue;
       const sx = (point.x * 0.5 + 0.5) * width;
       const sy = (-point.y * 0.5 + 0.5) * height;
@@ -911,7 +914,7 @@ export class PoolScene {
       .join(",");
     this.canvas.dataset.shotActive = view.shotActive ? "true" : "false";
     this.canvas.dataset.computerTurn = view.computerTurn ? "true" : "false";
-    if (this.lastTable) {
+    if (this.lastTable && this.debugFrame) {
       const bottom = height - this.insets.bottom - 8;
       this.canvas.dataset.frameBottom = String(bottom);
       this.canvas.dataset.viewOffset = `${this.viewOffsetX.toFixed(1)},${this.viewOffsetY.toFixed(1)}`;
