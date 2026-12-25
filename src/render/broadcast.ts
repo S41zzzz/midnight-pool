@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Ball, TableState } from "../physics/types";
+import { HALF_LENGTH, HALF_WIDTH } from "../physics/table";
 import { TABLE_OUTER_HALF_LENGTH, TABLE_OUTER_HALF_WIDTH } from "./framing";
 
 export interface CameraPose {
@@ -49,8 +50,18 @@ export function behindPose(table: TableState, aimAngle: number, back = 1.18, hei
     if (!inside) break;
     distance += 0.08;
   }
+  const position = new THREE.Vector3(cue.x - dirX * distance, height, cue.y - dirZ * distance);
+  // A cue frozen against the rail sits behind that rail from this seat. The rail
+  // top is above the ball centre, so a low seat hides the cue. Lift the seat
+  // only in that case; the usual behind view stays where it was.
+  const againstRail =
+    (position.z > HALF_WIDTH && cue.y > HALF_WIDTH - 0.18) ||
+    (position.z < -HALF_WIDTH && cue.y < -HALF_WIDTH + 0.18) ||
+    (position.x > HALF_LENGTH && cue.x > HALF_LENGTH - 0.18) ||
+    (position.x < -HALF_LENGTH && cue.x < -HALF_LENGTH + 0.18);
+  if (againstRail) position.y = Math.max(position.y, 1.32);
   return {
-    position: new THREE.Vector3(cue.x - dirX * distance, height, cue.y - dirZ * distance),
+    position,
     target: new THREE.Vector3(cue.x + dirX * lookAhead, 0.03, cue.y + dirZ * lookAhead),
   };
 }

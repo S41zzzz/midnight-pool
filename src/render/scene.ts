@@ -863,34 +863,42 @@ export class PoolScene {
     const right = width - this.insets.right - 8;
     if (bottom - top < 80 || right - left < 80) return;
     const pad = Math.max(22, Math.min(width, height) * 0.045);
-    for (let pass = 0; pass < 4; pass++) {
-      const point = new THREE.Vector3(cue.x, BALL_RADIUS, cue.y).project(this.camera);
-      if (point.z < -1 || point.z > 1) return;
-      const x = (point.x * 0.5 + 0.5) * width;
-      const y = (-point.y * 0.5 + 0.5) * height;
+
+    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
+      const point = new THREE.Vector3(x, y, z).project(this.camera);
+      if (point.z < -1 || point.z > 1) return null;
+      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
+    };
+
+    for (let pass = 0; pass < 6; pass++) {
+      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      if (!cueScreen) return;
       let shiftX = 0;
       let shiftY = 0;
-      if (x - pad < left) shiftX = left - (x - pad);
-      else if (x + pad > right) shiftX = right - (x + pad);
-      if (y + pad > bottom) shiftY = bottom - (y + pad);
-      else if (y - pad < top) shiftY = top - (y - pad);
+      if (cueScreen.x - pad < left) shiftX = left - (cueScreen.x - pad);
+      else if (cueScreen.x + pad > right) shiftX = right - (cueScreen.x + pad);
+      // A ball below the free area needs the picture moved up, which raises the Y offset.
+      if (cueScreen.y + pad > bottom) shiftY = cueScreen.y + pad - bottom;
+      else if (cueScreen.y - pad < top) shiftY = cueScreen.y - pad - top;
       shiftX = Math.max(-160, Math.min(160, shiftX));
       shiftY = Math.max(-160, Math.min(160, shiftY));
       if (Math.abs(shiftX) < 1 && Math.abs(shiftY) < 1) {
-        // Cue is clear. Lift a ball that sits under the controls, but only
+        // Cue is clear. Lift a ball whose body sits under the controls, but only
         // while the cue ball stays inside the free area.
         let lowest = -Infinity;
         for (const ball of state.balls) {
           if (ball.pocketed) continue;
-          const ballPoint = new THREE.Vector3(ball.x, BALL_RADIUS, ball.y).project(this.camera);
-          if (ballPoint.z < -1 || ballPoint.z > 1) continue;
-          const by = (-ballPoint.y * 0.5 + 0.5) * height;
-          lowest = Math.max(lowest, by + pad);
+          const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+          if (!center) continue;
+          if (center.x < -48 || center.x > width + 48) continue;
+          const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
+          const radius = side ? Math.min(64, Math.max(10, Math.hypot(side.x - center.x, side.y - center.y))) : pad;
+          lowest = Math.max(lowest, center.y + radius + 6);
         }
         if (lowest <= bottom) return;
-        const cueRoom = bottom - pad - y;
-        shiftY = -Math.min(lowest - bottom, Math.max(0, cueRoom), 80);
-        if (Math.abs(shiftY) < 1) return;
+        const cueRoom = cueScreen.y - pad - top;
+        shiftY = Math.min(lowest - bottom, Math.max(0, cueRoom), 140);
+        if (shiftY < 1) return;
       }
       this.viewOffsetX -= shiftX;
       this.viewOffsetY += shiftY;
