@@ -1,0 +1,34 @@
+{
+  "name": "midnight-pool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A realistic 3D 8-ball pool game that runs in the browser.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sai Harshit Thota",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
