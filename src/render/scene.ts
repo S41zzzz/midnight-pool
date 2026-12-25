@@ -15,6 +15,7 @@ import {
   type PlayfieldInsets,
 } from "./framing";
 import { desiredBehindPose, easePose, type CameraPose } from "./broadcast";
+import { PixelPass, snapCameraToPixels } from "./pixel";
 import { makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
 
 export interface PathLine {
@@ -86,8 +87,11 @@ export class PoolScene {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly balls = new Map<number, BallView>();
   private readonly cue = new THREE.Group();
-  private readonly aimLine: THREE.Line;
+  private readonly aimLine: THREE.Mesh;
   private readonly pathGroup = new THREE.Group();
+  private readonly overlay = new THREE.Scene();
+  private readonly overlayPaths = new THREE.Group();
+  private readonly pixels = new PixelPass();
   private readonly ghost: THREE.Mesh;
   private readonly canvas: HTMLCanvasElement;
   private readonly quality: "high" | "low";
@@ -103,16 +107,16 @@ export class PoolScene {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: quality === "high",
+      antialias: false,
       alpha: false,
       powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.03;
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === "high" ? 2 : 1.25));
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    // One canvas pixel per CSS pixel. The pixel pass does the chunky scaling.
+    this.renderer.setPixelRatio(1);
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 30);
     this.scene.background = new THREE.Color("#100c09");
@@ -126,15 +130,14 @@ export class PoolScene {
     this.buildBalls();
     this.buildCue();
 
-    const aimGeometry = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(),
-      new THREE.Vector3(1, 0, 0),
-    ]);
-    this.aimLine = new THREE.Line(
-      aimGeometry,
-      new THREE.LineBasicMaterial({ color: "#f3d7a1", transparent: true, opacity: 0.9 }),
+    this.aimLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 0.018),
+      new THREE.MeshBasicMaterial({ color: "#fff6d2", depthTest: true }),
     );
-    this.scene.add(this.aimLine);
+    this.aimLine.rotation.x = -Math.PI / 2;
+    this.aimLine.visible = false;
+    this.overlay.add(this.aimLine);
+    this.overlay.add(this.overlayPaths);
     this.scene.add(this.pathGroup);
 
     this.ghost = new THREE.Mesh(
@@ -405,14 +408,14 @@ export class PoolScene {
 
   private buildCue(): void {
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.006, 0.01, 0.48, 12),
-      new THREE.MeshStandardMaterial({ color: "#d7b48a", roughness: 0.38 }),
+      new THREE.CylinderGeometry(0.008, 0.012, 0.48, 8),
+      new THREE.MeshBasicMaterial({ color: "#d7b48a" }),
     );
     shaft.rotation.z = Math.PI / 2;
     shaft.position.x = -0.32;
     const butt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.011, 0.013, 0.2, 12),
-      new THREE.MeshStandardMaterial({ color: "#3b2418", roughness: 0.46 }),
+      new THREE.MeshBasicMaterial({ color: "#3b2418" }),
     );
     butt.rotation.z = Math.PI / 2;
     butt.position.x = -0.62;
@@ -425,6 +428,7 @@ export class PoolScene {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(width, height, false);
+    this.pixels.resize(width, height);
     this.frameView(false);
   }
 
@@ -522,15 +526,13 @@ export class PoolScene {
     if (cue && view.showAim && !cue.pocketed) {
       this.aimLine.visible = true;
       const length = 0.55;
-      const positions = this.aimLine.geometry.getAttribute("position");
-      positions.setXYZ(0, cue.x, BALL_RADIUS, cue.y);
-      positions.setXYZ(
-        1,
-        cue.x + Math.cos(view.aimAngle) * length,
-        BALL_RADIUS,
-        cue.y + Math.sin(view.aimAngle) * length,
+      this.aimLine.position.set(
+        cue.x + Math.cos(view.aimAngle) * length * 0.5,
+        BALL_RADIUS + 0.006,
+        cue.y + Math.sin(view.aimAngle) * length * 0.5,
       );
-      positions.needsUpdate = true;
+      this.aimLine.rotation.set(-Math.PI / 2, 0, -view.aimAngle);
+      this.aimLine.scale.set(length, 1, 1);
     } else {
       this.aimLine.visible = false;
     }
@@ -539,7 +541,15 @@ export class PoolScene {
     if (view.ghost) this.ghost.position.set(view.ghost.x, BALL_RADIUS, view.ghost.y);
 
     this.drawPaths(view.paths);
-    this.renderer.render(this.scene, this.camera);
+    const pixels = this.pixels.pixelSize;
+    snapCameraToPixels(this.camera, pixels.width, pixels.height);
+    this.pathGroup.visible = false;
+    this.pixels.render(this.renderer, this.scene, this.camera);
+    this.pathGroup.visible = true;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.overlay, this.camera);
+    this.renderer.autoClear = true;
   }
 
   private applyBehindCamera(state: TableState, view: ViewState, dt: number): void {
@@ -692,17 +702,21 @@ export class PoolScene {
   }
 
   private drawPaths(paths: PathLine[]): void {
-    while (this.pathGroup.children.length > 0) {
-      const child = this.pathGroup.children[0];
-      if (!child) break;
-      this.pathGroup.remove(child);
-      if (child instanceof THREE.Line) {
-        child.geometry.dispose();
-        const material = child.material;
-        if (Array.isArray(material)) material.forEach((item) => item.dispose());
-        else material.dispose();
+    const clear = (group: THREE.Group) => {
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        if (!child) break;
+        group.remove(child);
+        if (child instanceof THREE.Line) {
+          child.geometry.dispose();
+          const material = child.material;
+          if (Array.isArray(material)) material.forEach((item) => item.dispose());
+          else material.dispose();
+        }
       }
-    }
+    };
+    clear(this.pathGroup);
+    clear(this.overlayPaths);
     for (const path of paths) {
       if (path.points.length < 2) continue;
       const points = path.points.map((point) => new THREE.Vector3(point.x, BALL_RADIUS + 0.004, point.y));
@@ -710,6 +724,8 @@ export class PoolScene {
       const color = PATH_COLORS[path.id % PATH_COLORS.length] ?? "#f4efe6";
       const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color }));
       this.pathGroup.add(line);
+      const overlay = new THREE.Line(geometry.clone(), new THREE.LineBasicMaterial({ color }));
+      this.overlayPaths.add(overlay);
     }
   }
 }

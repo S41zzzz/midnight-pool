@@ -21,7 +21,10 @@ const BALL_COLORS: Record<number, string> = {
 function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 1;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
 }
@@ -29,21 +32,30 @@ function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 /** Cloth with a faint nap, drawn once and tiled across the bed. */
 export function makeClothTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 64;
+  canvas.height = 64;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#062e1a";
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2200; i++) {
-    const lift = 12 + ((i * 17) % 14);
-    ctx.fillStyle = `rgba(${lift}, ${54 + (i % 14)}, ${32}, 0.16)`;
-    ctx.fillRect((i * 47) % 256, (i * 91) % 256, 2, 1);
+  ctx.fillStyle = "#2fbf58";
+  ctx.fillRect(0, 0, 64, 64);
+  // A light nap only. Heavy dither turns into a grid once the scene is pixelated.
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      if (((x + y * 3) & 7) === 0) {
+        ctx.fillStyle = "#3dcc62";
+        ctx.fillRect(x, y, 1, 1);
+      } else if (((x * 3 + y) & 7) === 0) {
+        ctx.fillStyle = "#1f9a45";
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
   }
   const texture = canvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(7, 3.5);
+  texture.repeat.set(8, 4);
   return texture;
 }
 
@@ -117,7 +129,7 @@ export function makeBallTexture(id: number, width = 512): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
   const height = canvas.height;
-  const badge = width * 0.105;
+  const badge = width * 0.13;
 
   if (id === 0) {
     ctx.fillStyle = "#f7f3ea";
