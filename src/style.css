@@ -1,0 +1,279 @@
+:root {
+  color-scheme: dark;
+  --ink: #f4efe6;
+  --muted: #cbbba6;
+  --panel: rgba(12, 9, 8, 0.78);
+  --line: rgba(226, 177, 90, 0.45);
+  --amber: #e2b15a;
+  --focus: #f3d7a1;
+  font-family: "Palatino Linotype", Palatino, "Iowan Old Style", Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #070605;
+  color: var(--ink);
+}
+
+body {
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  height: 100%;
+}
+
+#table {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.topbar,
+.controls,
+.status,
+.physics-panel,
+.rules-panel {
+  position: absolute;
+  z-index: 2;
+}
+
+.topbar {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+  pointer-events: none;
+}
+
+.brand,
+.top-actions,
+.controls,
+.status,
+.physics-panel,
+.rules-panel {
+  pointer-events: auto;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--amber);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 600;
+}
+
+.top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+button,
+input[type="range"] {
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button[aria-pressed="true"] {
+  background: #3a2a16;
+  border-color: var(--amber);
+}
+
+button:focus-visible,
+input:focus-visible,
+#spin-pad:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.status {
+  left: 14px;
+  right: 14px;
+  top: 78px;
+  margin: 0;
+  max-width: 42rem;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.92rem;
+}
+
+.physics-panel,
+.rules-panel {
+  left: 14px;
+  top: 132px;
+  width: min(300px, calc(100% - 28px));
+  max-height: min(34vh, 280px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+.physics-panel h2,
+.rules-panel h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.physics-panel p,
+.rules-panel li {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.physics-panel ul,
+.rules-panel ul {
+  margin: 8px 0 0;
+  padding-left: 1.1rem;
+}
+
+.controls {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(7, 6, 5, 0.88) 28%);
+}
+
+.spin-block,
+.shot-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shot-block {
+  flex: 1;
+  min-width: 0;
+}
+
+label,
+.hint,
+.spin-readout {
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+#spin-pad {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: #f3f0ea;
+  touch-action: none;
+}
+
+#power {
+  width: 100%;
+  accent-color: var(--amber);
+  height: 44px;
+}
+
+.shot-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+#shoot {
+  min-width: 108px;
+  background: #6d4a1d;
+  border-color: var(--amber);
+  font-weight: 600;
+}
+
+#shoot:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hint {
+  margin: 0;
+}
+
+.no-webgl {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  padding: 32px;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.no-webgl[hidden],
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    flex-direction: column;
+  }
+
+  .status {
+    top: 118px;
+    font-size: 0.84rem;
+  }
+
+  .physics-panel,
+  .rules-panel {
+    top: 176px;
+  }
+
+  .controls {
+    gap: 10px;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  h1 {
+    font-size: 1.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}

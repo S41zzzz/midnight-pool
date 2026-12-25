@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0908" />
+    <meta
+      name="description"
+      content="Midnight Pool is a 3D 8-ball game with custom cloth physics, played in the browser."
+    />
+    <title>Midnight Pool</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content="Midnight Pool" />
+    <meta property="og:image" content="/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="table" aria-label="Pool table"></canvas>
+
+      <header class="topbar">
+        <div class="brand">
+          <p class="eyebrow">Late-night 8-ball</p>
+          <h1>Midnight Pool</h1>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="physics-toggle" aria-pressed="false" data-testid="physics-toggle">
+            Physics view
+          </button>
+          <button type="button" id="mute-toggle" aria-pressed="false" data-testid="mute-toggle">
+            Mute
+          </button>
+          <button type="button" id="rules-toggle" aria-expanded="false" aria-controls="rules-panel">
+            Rules
+          </button>
+          <button type="button" id="restart" data-testid="restart">Restart</button>
+        </div>
+      </header>
+
+      <p id="status" class="status" role="status" data-testid="status">
+        Break from the head string. Drag to aim, then shoot.
+      </p>
+
+      <aside id="physics-panel" class="physics-panel" hidden data-testid="physics-panel">
+        <h2>Physics view</h2>
+        <p>Predicted paths, speed, and spin for the shot you are lining up.</p>
+        <ul id="physics-readout"></ul>
+      </aside>
+
+      <section id="rules-panel" class="rules-panel" hidden>
+        <h2>Solo 8-ball</h2>
+        <ul>
+          <li>Break from the head string. The table stays open even if balls drop.</li>
+          <li>If the 8 falls on the break, it is spotted. A scratch on the break puts the cue ball behind the head string.</li>
+          <li>After the break, the first solid or stripe you legally pocket becomes your group. If both drop, the first one in claims the group.</li>
+          <li>Pot one of your balls and you shoot again. There is no opponent.</li>
+          <li>Fouls: scratch, miss, wrong ball first, or no rail and no pocket after contact. A foul gives ball in hand.</li>
+          <li>Clear your group, then pocket the 8 without a foul to win. The 8 early, or the 8 with a scratch, loses the rack.</li>
+        </ul>
+        <button type="button" id="rules-close">Close rules</button>
+      </section>
+
+      <footer class="controls">
+        <div class="spin-block">
+          <label id="spin-label" for="spin-pad">Strike point</label>
+          <canvas
+            id="spin-pad"
+            width="132"
+            height="132"
+            tabindex="0"
+            role="slider"
+            aria-labelledby="spin-label"
+            aria-valuetext="Centre ball"
+            data-testid="spin-pad"
+          ></canvas>
+          <p id="spin-readout" class="spin-readout">Centre</p>
+        </div>
+
+        <div class="shot-block">
+          <label for="power">Power</label>
+          <input
+            id="power"
+            data-testid="power"
+            type="range"
+            min="8"
+            max="100"
+            value="62"
+            aria-valuetext="62 percent"
+          />
+          <div class="shot-row">
+            <button type="button" id="shoot" data-testid="shoot">Shoot</button>
+            <p class="hint">Drag the cloth to aim. Arrow keys aim and set power.</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <div id="no-webgl" class="no-webgl" hidden>
+      <h1>Midnight Pool needs WebGL</h1>
+      <p>
+        This browser could not start WebGL, so the 3D table cannot be drawn. Try a current version of
+        Chrome, Edge, Firefox, or Safari, and turn on hardware acceleration if it is off.
+      </p>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
