@@ -799,33 +799,68 @@ export class PoolScene {
     this.liftBallsOffControls(state, width, height);
   }
 
+  private projectScreen(
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+  ): { x: number; y: number } | null {
+    const point = new THREE.Vector3(x, y, z).project(this.camera);
+    if (point.z < -1 || point.z > 1) return null;
+    return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
+  }
+
+  /**
+   * Screen radius of a ball. One world-axis offset collapses when the camera
+   * looks along that axis, so the silhouette is measured on every axis.
+   */
+  private ballScreenRadius(
+    ball: { x: number; y: number },
+    center: { x: number; y: number },
+    width: number,
+    height: number,
+  ): number {
+    let radius = 8;
+    const samples: Array<[number, number, number]> = [
+      [ball.x + BALL_RADIUS, BALL_RADIUS, ball.y],
+      [ball.x - BALL_RADIUS, BALL_RADIUS, ball.y],
+      [ball.x, BALL_RADIUS, ball.y + BALL_RADIUS],
+      [ball.x, BALL_RADIUS, ball.y - BALL_RADIUS],
+      [ball.x, 0, ball.y],
+      [ball.x, BALL_RADIUS * 2, ball.y],
+    ];
+    for (const [x, y, z] of samples) {
+      const point = new THREE.Vector3(x, y, z).project(this.camera);
+      if (point.z < -1 || point.z > 1) continue;
+      const sx = (point.x * 0.5 + 0.5) * width;
+      const sy = (-point.y * 0.5 + 0.5) * height;
+      radius = Math.max(radius, Math.hypot(sx - center.x, sy - center.y));
+    }
+    return radius;
+  }
+
   /** Slide the picture up until near balls clear the controls, keeping the cue centre on screen. */
   private liftBallsOffControls(state: TableState, width: number, height: number): void {
     const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
     if (!cue) return;
     const top = this.insets.top + 8;
     const bottom = height - this.insets.bottom - 8;
-    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
-      const point = new THREE.Vector3(x, y, z).project(this.camera);
-      if (point.z < -1 || point.z > 1) return null;
-      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
-    };
     for (let pass = 0; pass < 4; pass++) {
-      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      const cueScreen = this.projectScreen(cue.x, BALL_RADIUS, cue.y, width, height);
       if (!cueScreen) return;
       let lowest = -Infinity;
       for (const ball of state.balls) {
         if (ball.pocketed) continue;
-        const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+        const center = this.projectScreen(ball.x, BALL_RADIUS, ball.y, width, height);
         if (!center) continue;
-        const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
-        const radius = side ? Math.min(72, Math.max(8, Math.hypot(side.x - center.x, side.y - center.y))) : 18;
+        const radius = this.ballScreenRadius(ball, center, width, height);
         if (center.x + radius < 0 || center.x - radius > width) continue;
         lowest = Math.max(lowest, center.y + radius + 4);
       }
       if (lowest <= bottom) return;
       const room = cueScreen.y - top;
-      const shiftY = Math.min(lowest - bottom, Math.max(0, room), 90);
+      const shiftY = Math.min(lowest - bottom, Math.max(0, room), 160);
       if (shiftY < 1) return;
       this.viewOffsetY += shiftY;
       this.applyViewOffset(width, height);
@@ -837,23 +872,17 @@ export class PoolScene {
     const bottom = height - this.insets.bottom - 8;
     const left = this.insets.left + 8;
     const right = width - this.insets.right - 8;
-    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
-      const point = new THREE.Vector3(x, y, z).project(this.camera);
-      if (point.z < -1 || point.z > 1) return null;
-      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
-    };
     const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
     if (cue) {
-      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      const cueScreen = this.projectScreen(cue.x, BALL_RADIUS, cue.y, width, height);
       if (!cueScreen) return false;
       if (cueScreen.x < left || cueScreen.x > right || cueScreen.y < top || cueScreen.y > bottom) return false;
     }
     for (const ball of state.balls) {
       if (ball.pocketed) continue;
-      const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+      const center = this.projectScreen(ball.x, BALL_RADIUS, ball.y, width, height);
       if (!center) continue;
-      const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
-      const radius = side ? Math.min(72, Math.max(8, Math.hypot(side.x - center.x, side.y - center.y))) : 18;
+      const radius = this.ballScreenRadius(ball, center, width, height);
       if (center.x + radius < 0 || center.x - radius > width) continue;
       if (center.y + radius + 4 > bottom) return false;
     }
@@ -876,6 +905,22 @@ export class PoolScene {
       .join(",");
     this.canvas.dataset.shotActive = view.shotActive ? "true" : "false";
     this.canvas.dataset.computerTurn = view.computerTurn ? "true" : "false";
+    if (this.lastTable) {
+      const bottom = height - this.insets.bottom - 8;
+      this.canvas.dataset.frameBottom = String(bottom);
+      this.canvas.dataset.viewOffset = `${this.viewOffsetX.toFixed(1)},${this.viewOffsetY.toFixed(1)}`;
+      this.canvas.dataset.ballScreens = this.lastTable.balls
+        .filter((ball) => !ball.pocketed)
+        .map((ball) => {
+          const center = this.projectScreen(ball.x, BALL_RADIUS, ball.y, width, height);
+          if (!center) return `${ball.id}:off`;
+          const radius = this.ballScreenRadius(ball, center, width, height);
+          return `${ball.id}:${center.x.toFixed(0)},${center.y.toFixed(0)},r${radius.toFixed(0)},b${(center.y + radius).toFixed(0)}`;
+        })
+        .join(" ");
+      const cue = this.lastTable.balls.find((ball) => ball.id === 0 && !ball.pocketed);
+      if (cue) this.canvas.dataset.cueWorld = `${cue.x.toFixed(3)},${cue.y.toFixed(3)}`;
+    }
   }
 
   /** Show the lamp only when it stays off the cloth. Never move the camera to dodge it. */
@@ -961,14 +1006,8 @@ export class PoolScene {
     if (bottom - top < 80 || right - left < 80) return;
     const pad = Math.max(22, Math.min(width, height) * 0.045);
 
-    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
-      const point = new THREE.Vector3(x, y, z).project(this.camera);
-      if (point.z < -1 || point.z > 1) return null;
-      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
-    };
-
     for (let pass = 0; pass < 6; pass++) {
-      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      const cueScreen = this.projectScreen(cue.x, BALL_RADIUS, cue.y, width, height);
       if (!cueScreen) return;
       let shiftX = 0;
       let shiftY = 0;
@@ -985,17 +1024,16 @@ export class PoolScene {
         let lowest = -Infinity;
         for (const ball of state.balls) {
           if (ball.pocketed) continue;
-          const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+          const center = this.projectScreen(ball.x, BALL_RADIUS, ball.y, width, height);
           if (!center) continue;
-          const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
-          const radius = side ? Math.min(72, Math.max(10, Math.hypot(side.x - center.x, side.y - center.y))) : pad;
+          const radius = this.ballScreenRadius(ball, center, width, height);
           // A near ball can sit under the controls even when its centre is past the screen edge.
           if (center.x + radius < 0 || center.x - radius > width) continue;
           lowest = Math.max(lowest, center.y + radius + 6);
         }
         if (lowest <= bottom) return;
         const cueRoom = cueScreen.y - pad - top;
-        shiftY = Math.min(lowest - bottom, Math.max(0, cueRoom), 140);
+        shiftY = Math.min(lowest - bottom, Math.max(0, cueRoom), 160);
         if (shiftY < 1) return;
       }
       this.viewOffsetX -= shiftX;
