@@ -40,7 +40,8 @@ body {
 .topbar,
 .controls,
 .status-stack,
-.rules-panel {
+.rules-panel,
+.result-panel {
   position: absolute;
   z-index: 2;
 }
@@ -88,8 +89,30 @@ h1 {
 }
 
 button,
-input[type="range"] {
+input[type="range"],
+select {
   font: inherit;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+}
+
+.choice select {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  min-height: 36px;
 }
 
 button {
@@ -115,15 +138,124 @@ input:focus-visible,
 }
 
 .status-stack {
-  left: 14px;
-  right: 14px;
+  left: 10px;
+  right: 10px;
   top: 78px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 6px;
-  max-width: 46rem;
   pointer-events: none;
+}
+
+.scoreboard {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--panel);
+  pointer-events: none;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+.score-side[data-player="1"] {
+  text-align: right;
+}
+
+.score-name,
+.score-count,
+.score-turn,
+.rack-score {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.score-turn {
+  color: var(--ink);
+  text-align: center;
+  font-weight: 600;
+}
+
+.rack-score {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.ball-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.score-side[data-player="1"] .ball-row {
+  justify-content: flex-end;
+}
+
+.ball-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.58rem;
+  line-height: 1;
+  color: #1a120c;
+  background: #f4efe6;
+  border: 1px solid rgba(244, 239, 230, 0.7);
+}
+
+.ball-icon.stripe {
+  background: linear-gradient(#f4efe6 0 28%, #d7a13a 28% 72%, #f4efe6 72%);
+}
+
+.ball-icon.eight {
+  background: #1a120c;
+  color: #f4efe6;
+}
+
+.ball-icon.down {
+  opacity: 0.38;
+  text-decoration: line-through;
+}
+
+.ball-icon .mark {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.result-panel {
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: min(320px, calc(100% - 28px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(12, 9, 8, 0.92);
+  text-align: center;
+}
+
+.result-panel h2,
+.result-panel p {
+  margin: 0 0 10px;
 }
 
 .status,
@@ -257,15 +389,85 @@ label,
 @media (max-width: 720px) {
   .topbar {
     flex-direction: column;
+    gap: 6px;
+    padding: max(8px, env(safe-area-inset-top)) 10px 2px;
+  }
+
+  .top-actions {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .choice,
+  .top-actions button {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+
+  .brand .eyebrow {
+    display: none;
+  }
+
+  h1 {
+    font-size: 1.15rem;
   }
 
   .status-stack {
-    top: 118px;
+    top: 88px;
+    gap: 3px;
+  }
+
+  .scoreboard {
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 8px;
+    padding: 3px 6px;
+  }
+
+  .score-turn {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .score-side[data-player="0"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .score-side[data-player="1"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .rack-score {
+    grid-row: 3;
+  }
+
+  .ball-row {
+    flex-wrap: nowrap;
+  }
+
+  .ball-empty {
+    display: none;
+  }
+
+  .ball-icon {
+    width: 15px;
+    height: 15px;
+    font-size: 0.5rem;
+  }
+
+  .score-name,
+  .score-count,
+  .score-turn,
+  .rack-score {
+    font-size: 0.66rem;
   }
 
   .status,
   .physics-hud {
-    font-size: 0.8rem;
+    padding: 4px 8px;
+    font-size: 0.76rem;
   }
 
   .rules-panel {
@@ -273,7 +475,13 @@ label,
   }
 
   .controls {
-    gap: 10px;
+    gap: 8px;
+    padding: 4px 10px max(6px, env(safe-area-inset-bottom));
+  }
+
+  #spin-pad {
+    width: 72px;
+    height: 72px;
   }
 
   .hint {
@@ -290,6 +498,14 @@ label,
     flex-direction: row;
     align-items: center;
     padding: 6px 10px 4px;
+    flex-wrap: wrap;
+  }
+
+  .top-actions button,
+  .choice {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 0.72rem;
   }
 
   .eyebrow {
@@ -301,9 +517,88 @@ label,
   }
 
   .status-stack {
-    top: 52px;
-    left: 10px;
-    right: 10px;
+    top: 44px;
+    left: 6px;
+    right: 6px;
+    display: grid;
+    grid-template-columns: 118px 1fr 118px;
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    gap: 3px 8px;
+  }
+
+  .scoreboard {
+    display: contents;
+  }
+
+  .score-side {
+    padding: 4px 6px;
+    border-radius: 10px;
+    background: var(--panel);
+  }
+
+  .score-side[data-player="0"] {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    text-align: left;
+  }
+
+  .score-side[data-player="1"] {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    text-align: right;
+  }
+
+  .score-turn,
+  .rack-score,
+  .physics-hud {
+    grid-column: 2;
+  }
+
+  .score-turn {
+    grid-row: 1;
+  }
+
+  .rack-score {
+    grid-row: 2;
+  }
+
+  #status {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .scoreboard .score-count {
+    display: block;
+  }
+
+  .ball-row {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .scoreboard .ball-empty {
+    display: none;
+  }
+
+  #status {
+    padding: 2px 8px;
+    font-size: 0.7rem;
+  }
+
+  .ball-icon {
+    width: 13px;
+    height: 13px;
+    font-size: 0.48rem;
+  }
+
+  .score-side {
+    overflow: hidden;
+  }
+
+  .rack-score {
+    font-size: 0.66rem;
   }
 
   .status,
@@ -312,15 +607,39 @@ label,
     font-size: 0.76rem;
   }
 
+  #spin-label,
+  .spin-readout {
+    display: none;
+  }
+
   #spin-pad {
-    width: 68px;
-    height: 68px;
+    width: 52px;
+    height: 52px;
+  }
+
+  #shoot {
+    min-height: 36px;
+    min-width: 84px;
+  }
+
+  #power {
+    height: 32px;
   }
 
   .controls {
     gap: 10px;
     align-items: center;
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+    justify-content: flex-start;
+    padding: 4px 10px max(6px, env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(7, 6, 5, 0.82) 38%);
+  }
+
+  .shot-row {
+    margin-left: auto;
+  }
+
+  .hint {
+    display: none;
   }
 
   .shot-block {

@@ -27,6 +27,24 @@
           <h1>Midnight Pool</h1>
         </div>
         <div class="top-actions">
+          <label class="choice">
+            Mode
+            <select id="mode-select" data-testid="mode-select">
+              <option value="computer" selected>Vs computer</option>
+              <option value="solo">Solo practice</option>
+            </select>
+          </label>
+          <label class="choice" id="level-choice">
+            Level
+            <select id="level-select" data-testid="level-select">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <button type="button" id="camera-toggle" aria-pressed="true" data-testid="camera-toggle">
+            Dynamic camera
+          </button>
           <button type="button" id="physics-toggle" aria-pressed="false" data-testid="physics-toggle">
             Physics view
           </button>
@@ -41,21 +59,45 @@
       </header>
 
       <div class="status-stack" id="status-stack">
-        <p id="status" class="status" role="status" data-testid="status">
+        <section class="scoreboard" id="scoreboard" data-testid="scoreboard" aria-label="Scoreboard">
+          <div class="score-side" data-player="0">
+            <p class="score-name"><span data-name>You</span> <span data-group>Open</span></p>
+            <div class="ball-row" data-balls></div>
+            <p class="score-count" data-count>0 down</p>
+          </div>
+          <p class="score-turn" id="turn-label" data-testid="turn-label">Your break</p>
+          <div class="score-side" data-player="1">
+            <p class="score-name"><span data-name>Computer</span> <span data-group>Open</span></p>
+            <div class="ball-row" data-balls></div>
+            <p class="score-count" data-count>0 down</p>
+          </div>
+          <p class="rack-score" id="rack-score" data-testid="rack-score">Racks: You 0, Computer 0</p>
+        </section>
+        <p id="status" class="status" role="status" aria-live="polite" data-testid="status">
           Break from the head string. Drag to aim, then shoot.
         </p>
+        <p id="live-announce" class="sr-only" aria-live="assertive" data-testid="live-announce"></p>
         <p id="physics-panel" class="physics-hud" hidden data-testid="physics-panel"></p>
       </div>
 
+      <section id="result-panel" class="result-panel" hidden data-testid="result-panel" role="dialog" aria-labelledby="result-title">
+        <h2 id="result-title">Rack over</h2>
+        <p id="result-text" data-testid="result-text"></p>
+        <button type="button" id="rematch" data-testid="rematch">Rematch</button>
+      </section>
+
       <section id="rules-panel" class="rules-panel" hidden>
-        <h2>Solo 8-ball</h2>
+        <h2>8-ball</h2>
         <ul>
+          <li>Player versus computer is the default. Solo practice stays available.</li>
           <li>Break from the head string. The table stays open even if balls drop.</li>
-          <li>If the 8 falls on the break, it is spotted. A scratch on the break puts the cue ball behind the head string.</li>
-          <li>After the break, the first solid or stripe you legally pocket becomes your group. If both drop, the first one in claims the group.</li>
-          <li>Pot one of your balls and you shoot again. There is no opponent.</li>
-          <li>Fouls: scratch, miss, wrong ball first, or no rail and no pocket after contact. A foul gives ball in hand.</li>
-          <li>Clear your group, then pocket the 8 without a foul to win. The 8 early, or the 8 with a scratch, loses the rack.</li>
+          <li>If the 8 falls on the break, it is spotted. A scratch on the break gives the other player ball in hand behind the head string.</li>
+          <li>After the break, the first solid or stripe legally pocketed gives that shooter the group. The other player gets the other group. If both groups drop, the first one in decides. A foul assigns no group.</li>
+          <li>A legal pot of your own ball keeps you at the table. Otherwise the turn passes. Solo practice leaves you at the table after a miss.</li>
+          <li>Fouls: scratch, miss, wrong ball first, or no rail and no pocket after contact. A foul gives the other player ball in hand.</li>
+          <li>Balls stay down for the group they belong to, whoever potted them.</li>
+          <li>Clear your group, then pocket the 8 without a foul to win. The 8 early, or the 8 on a foul, loses the rack.</li>
+          <li>Pockets are not called.</li>
         </ul>
         <button type="button" id="rules-close">Close rules</button>
       </section>

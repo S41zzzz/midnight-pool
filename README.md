@@ -1,6 +1,6 @@
 # Midnight Pool
 
-A realistic 3D 8-ball game that runs in the browser. One table, one warm lamp, and a physics model written for this project rather than taken from an engine.
+A realistic 3D 8-ball game that runs in the browser. Play the computer or practice solo, on one table under one warm lamp, with a physics model written for this project rather than taken from an engine.
 
 ![Break from the head string](docs/break.gif)
 
@@ -30,27 +30,43 @@ If the browser cannot start WebGL, the page says so instead of showing a blank c
 | Strike point | Drag the cue-ball diagram | Focus the diagram, then arrow keys |
 | Shoot | Shoot button | Enter |
 | Physics view | Physics view button | P |
+| Camera | Dynamic camera button | — |
 | Mute | Mute button | M |
 | Place the cue ball | Tap the cloth when the status asks | — |
 | Restart | Restart button | — |
+
+Player versus computer is the default. Solo practice stays in the Mode menu. Easy, Medium, and Hard are in the Level menu, and Medium is the default.
+
+The camera button switches between the broadcast view and the steady table view. The choice is remembered. On a tall screen the broadcast view sits low behind the cue ball and follows the aim. On a short landscape phone it sits off the near side so the table stays large. After the hit the camera pulls back and follows the balls, and it moves closer when a ball is about to drop. A two-finger drag orbits and pinches to zoom. If the system asks for reduced motion, the steady view is the default. While you drag to aim, the camera holds still so the cloth stays under your finger.
 
 Sound starts only after a click, tap, or key press. The mute button stays available after that.
 
 On a phone held upright, the long side of the table runs up the screen. Rendering drops to a lower pixel ratio and a smaller shadow map on a coarse pointer or a narrow window.
 
-## Solo 8-ball
+## 8-ball
 
-This is one player against the rack. There is no opponent, so a miss simply leaves you at the table.
+Player versus computer uses two-player 8-ball. Solo practice uses the same fouls and groups, but a miss leaves you at the table and a foul gives you ball in hand.
 
-1. Break from the head string. The table stays open even if balls drop.
-2. If the 8 falls on the break, it is spotted on the foot spot, or the nearest free point toward the foot rail. A scratch on the break puts the cue ball in hand behind the head string.
-3. After the break, the first solid or stripe you legally pocket becomes your group. If both groups drop on that shot, the first one into a pocket claims the group.
-4. Pocket one of your balls and you shoot again.
-5. Fouls: scratch, no ball hit, wrong ball first, or no rail and no pocket after contact. A foul gives ball in hand anywhere on the cloth, except the kitchen rule on the break.
-6. Clear your group, then pocket the 8 without a foul to win. Pocketing the 8 early, or pocketing it and scratching, loses the rack.
-7. Restart racks the balls again.
+1. Break from the head string. The table stays open even if balls drop. A legal pot on the break keeps the breaker at the table.
+2. If the 8 falls on the break, it is spotted on the foot spot, or the nearest free point toward the foot rail. A scratch on the break gives the other player ball in hand behind the head string.
+3. After the break, the first solid or stripe legally pocketed gives that shooter the group. The other player gets the other group. If both groups drop on that shot, the first one into a pocket decides. A foul assigns no group.
+4. A legal pot of your own ball keeps you at the table. Otherwise the turn passes. Balls stay down for the group they belong to, whoever potted them.
+5. Fouls: scratch, no ball hit, wrong ball first, or no rail and no pocket after contact. A foul gives the other player ball in hand.
+6. Clear your group, then pocket the 8 without a foul to win. Pocketing the 8 early, or on a foul, loses the rack and the other player wins.
+7. Pockets are not called.
+8. Rematch keeps the session rack count and gives the break to the other player.
 
-The same rules are in the Rules panel.
+The scoreboard shows both names, whose turn it is, each group, and which numbered balls are still up. Solids are plain discs and stripes are banded, and each icon also carries its number. The same rules are in the Rules panel.
+
+## How the computer decides
+
+The computer reads the same table the player sees and returns a cue angle, speed, and strike point. It never moves a ball itself. The shot then runs through the same physics and rules as a human shot.
+
+It looks for a legal pot by aiming through the ghost-ball line for each legal ball and pocket, then checking that path and the path to the pocket. A short search with the real physics nudges the aim and the pace until that simulation drops the ball without a scratch. It prefers a leave that still offers another shot. If no pot holds up, it plays a safety that hits a legal ball and sends something to a rail. If that fails too, it still hits a legal ball, so the turn cannot stall.
+
+Easy, Medium, and Hard use the same planner. The difference is the error added after the shot is chosen. The error grows with cut angle and distance, and it is drawn from a seeded random source, so the same seed repeats the same shot. On its turn the computer pauses, lines the cue up, takes two practice strokes, and then strikes. Human controls stay locked until the balls stop.
+
+With ball in hand it places the cue ball on a free spot that leaves a makeable shot, behind the head string after a break foul.
 
 ## How the physics works
 
@@ -103,15 +119,16 @@ npm run lint
 npm run typecheck
 ```
 
-Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a rail, tunnelling, pocketing, jaw rattles, determinism, and the 8-ball rules. Playwright covers load, a shot, the physics view, and a phone-width layout. GitHub Actions runs lint, type check, unit tests, the production build, and the end-to-end tests.
+Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a rail, tunnelling, pocketing, jaw rattles, determinism, two-player 8-ball rules, and the computer. The computer tests check that a seeded layout repeats, that planning does not edit the table, that stronger levels pot more often, and that computer-versus-computer racks finish. Playwright covers a human shot, the hand-over to the computer, the scoreboard, mode and level choice, and rematch at desktop, 390×844, and 844×390. GitHub Actions runs lint, type check, unit tests, the production build, and the end-to-end tests.
 
 ## Project structure
 
 ```text
 src/physics/     Cloth motion, collisions, pockets, rack, prediction
-src/game/        Solo 8-ball rules
+src/game/        8-ball rules, computer opponent, seeded random
 src/render/      Three.js table, generated textures, camera
 src/audio/       Synthesized collision sounds
+src/ui/          Scoreboard
 src/main.ts      Input, shot loop, overlay
 tests/           Headless physics and rules tests
 e2e/             Browser tests
@@ -137,11 +154,10 @@ Small additions that fit in a day each:
 - Add a shot clock and a personal best for clearing the rack.
 - Let the player choose solids or stripes when both groups drop on the open table.
 - Model the cushion contact above centre, so follow and draw change a rail rebound.
-- Add a second camera preset that sits behind the cue ball.
 - Save the last rack in `localStorage` so a refresh does not lose the game.
 - 9-ball, as a separate rules module.
 - A replay of the last shot, stored as the shot inputs plus the starting state.
-- A simple computer opponent that aims at the easiest legal pot.
+- Call the pocket before shooting the 8.
 - Alternate cloth colours, kept as a visual option rather than a physics change.
 - Trick shots: a few preset layouts, such as a straight pot, a bank, and a combination, with a retry of the same setup.
 

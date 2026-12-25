@@ -70,6 +70,11 @@ export function tableOutlinePoints(): THREE.Vector3[] {
   return points;
 }
 
+/** Rails and pockets only. The cue-clearance point sits behind a low camera and must not drive framing. */
+export function tableBodyPoints(): THREE.Vector3[] {
+  return tableOutlinePoints().slice(0, -1);
+}
+
 export function freeRect(viewport: ViewportSize, insets: PlayfieldInsets): ScreenRect {
   return {
     left: insets.left + FIT_MARGIN_PX,
@@ -94,12 +99,13 @@ function projectPoint(
 export function projectTable(
   camera: THREE.PerspectiveCamera,
   viewport: ViewportSize,
+  points: THREE.Vector3[] = tableOutlinePoints(),
 ): ScreenRect {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
   let bottom = -Infinity;
-  for (const point of tableOutlinePoints()) {
+  for (const point of points) {
     const screen = projectPoint(camera, point, viewport);
     left = Math.min(left, screen.x);
     top = Math.min(top, screen.y);
@@ -109,7 +115,7 @@ export function projectTable(
   return { left, top, right, bottom };
 }
 
-function rectInside(inner: ScreenRect, outer: ScreenRect): boolean {
+export function rectInside(inner: ScreenRect, outer: ScreenRect): boolean {
   return (
     inner.left >= outer.left - 0.5 &&
     inner.top >= outer.top - 0.5 &&

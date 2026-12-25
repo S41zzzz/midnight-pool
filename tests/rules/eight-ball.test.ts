@@ -386,6 +386,58 @@ describe("two-player turns and groups", () => {
     expect(ruling.match.racksWon).toEqual([0, 1]);
   });
 
+  it("lets a legal pot of the last group ball stand when the cloth is already updated", () => {
+    const rack = createRack();
+    for (const ball of rack.balls) {
+      if (ball.id >= 1 && ball.id <= 6) ball.pocketed = true;
+    }
+    const match = {
+      ...createMatch({ mode: "computer" }),
+      breakShot: false,
+      current: 0 as const,
+      players: [
+        { name: "You", group: "solids" as const },
+        { name: "Computer", group: "stripes" as const },
+      ] as [
+        { name: string; group: "solids" },
+        { name: string; group: "stripes" },
+      ],
+    };
+    rack.balls.find((ball) => ball.id === 7)!.pocketed = true;
+    const ruling = ruleShot(match, rack.balls, trace({ firstContactId: 7, pocketed: [7] }));
+    expect(ruling.match.fouls).toBe(0);
+    expect(ruling.match.current).toBe(0);
+    expect(ruling.match.status).toBe("playing");
+    expect(ruling.match.message).toMatch(/8 is next/);
+  });
+
+  it("loses when the last group ball and the 8 drop on the same stroke", () => {
+    const rack = createRack();
+    for (const ball of rack.balls) {
+      if (ball.id >= 1 && ball.id <= 6) ball.pocketed = true;
+    }
+    const match = {
+      ...createMatch({ mode: "computer" }),
+      breakShot: false,
+      current: 0 as const,
+      players: [
+        { name: "You", group: "solids" as const },
+        { name: "Computer", group: "stripes" as const },
+      ] as [
+        { name: string; group: "solids" },
+        { name: string; group: "stripes" },
+      ],
+    };
+    rack.balls.find((ball) => ball.id === 7)!.pocketed = true;
+    rack.balls.find((ball) => ball.id === 8)!.pocketed = true;
+    const hitLast = ruleShot(match, rack.balls, trace({ firstContactId: 7, pocketed: [7, 8] }));
+    expect(hitLast.match.status).toBe("lost");
+    expect(hitLast.match.winner).toBe(1);
+    const hitEight = ruleShot(match, rack.balls, trace({ firstContactId: 8, pocketed: [8, 7] }));
+    expect(hitEight.match.status).toBe("lost");
+    expect(hitEight.match.winner).toBe(1);
+  });
+
   it("starts the next rack with the other player breaking", () => {
     const next = createMatch({ mode: "computer", breaker: 1, racksWon: [1, 0] });
     expect(next.current).toBe(1);
