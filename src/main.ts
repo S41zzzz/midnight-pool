@@ -368,16 +368,15 @@ function startGame(): void {
       cue.wz = 0;
       cue.x = match.ballInHand === "kitchen" ? HEAD_STRING_X - 0.12 : 0;
       cue.y = 0;
-      placing = match.ballInHand !== "none" && match.status === "playing" && humanTurn();
-      if (placing) {
-        match = {
-          ...match,
-          message: `${match.message} Tap the cloth to place the cue ball.`,
-          announcement: `${match.announcement} Tap the cloth to place the cue ball.`,
-        };
-      }
-    } else {
-      placing = false;
+    }
+    // Ball in hand is a placement even when the cue ball stayed on the cloth.
+    placing = match.ballInHand !== "none" && match.status === "playing" && humanTurn();
+    if (placing) {
+      match = {
+        ...match,
+        message: `${match.message} Tap the cloth to place the cue ball.`,
+        announcement: `${match.announcement} Tap the cloth to place the cue ball.`,
+      };
     }
     predictionDirty = true;
     refreshControls();

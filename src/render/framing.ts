@@ -129,7 +129,7 @@ function tableFits(
   viewport: ViewportSize,
   free: ScreenRect,
 ): boolean {
-  const box = projectTable(camera, viewport);
+  const box = projectTable(camera, viewport, tableBodyPoints());
   const width = free.right - free.left;
   const height = free.bottom - free.top;
   return (
@@ -157,6 +157,8 @@ function placeTopCamera(
 /**
  * Straight-down view. Raise the camera until the whole table fits in the
  * free rectangle, then slide it so the table sits in the middle of that area.
+ * The fit uses the rails and pockets only, so the table is as large as the
+ * free space allows.
  */
 export function fitTopCamera(
   camera: THREE.PerspectiveCamera,
@@ -184,7 +186,7 @@ export function fitTopCamera(
   const freeCenterX = (free.left + free.right) / 2;
   const freeCenterY = (free.top + free.bottom) / 2;
   for (let i = 0; i < 10; i++) {
-    const box = projectTable(camera, viewport);
+    const box = projectTable(camera, viewport, tableBodyPoints());
     const dx = freeCenterX - (box.left + box.right) / 2;
     const dy = freeCenterY - (box.top + box.bottom) / 2;
     if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4) break;
@@ -206,16 +208,16 @@ export function fitTopCamera(
     camera.updateMatrixWorld(true);
   }
 
-  if (!rectInside(projectTable(camera, viewport), free)) {
+  if (!rectInside(projectTable(camera, viewport, tableBodyPoints()), free)) {
     let height = camera.position.y - target.y;
     for (let i = 0; i < 12; i++) {
       height *= 1.03;
       placeTopCamera(camera, target, portrait, height);
-      if (rectInside(projectTable(camera, viewport), free)) break;
+      if (rectInside(projectTable(camera, viewport, tableBodyPoints()), free)) break;
     }
   }
 
-  const table = projectTable(camera, viewport);
+  const table = projectTable(camera, viewport, tableBodyPoints());
   return {
     portrait,
     free,

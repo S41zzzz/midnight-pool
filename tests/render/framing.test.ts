@@ -36,6 +36,11 @@ describe("table framing", () => {
       expect(frame.table.right).toBeLessThanOrEqual(frame.free.right + 0.5);
       expect(frame.table.bottom).toBeLessThanOrEqual(frame.free.bottom + 0.5);
       expect(camera.position.y).toBeGreaterThan(1.2);
+      const tableWidth = frame.table.right - frame.table.left;
+      const tableHeight = frame.table.bottom - frame.table.top;
+      const freeWidth = frame.free.right - frame.free.left;
+      const freeHeight = frame.free.bottom - frame.free.top;
+      expect(Math.max(tableWidth / freeWidth, tableHeight / freeHeight)).toBeGreaterThan(0.96);
     });
   }
 
