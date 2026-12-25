@@ -1,14 +1,14 @@
 # Midnight Pool
 
-A realistic 3D 8-ball game that runs in the browser. Play the computer or practice solo, on one table under one warm lamp, with a physics model written for this project rather than taken from an engine.
-
-![Break from the head string](docs/break.gif)
+A pixel-art 3D 8-ball game that runs in the browser. Play the computer or practice solo in a dim bar, with a physics model written for this project rather than taken from an engine.
 
 ![The table before the break](docs/table.jpg)
 
+![The table on a phone](docs/phone.jpg)
+
 ![Physics view showing predicted paths](docs/physics.jpg)
 
-Live demo: `LIVE_LINK_PLACEHOLDER`
+Live demo: https://midnight-pool.apps.grok.bot
 
 ## Play
 
@@ -27,19 +27,23 @@ If the browser cannot start WebGL, the page says so instead of showing a blank c
 | --- | --- | --- |
 | Aim | Drag on the cloth | Left and Right arrows |
 | Power | Power slider | Up and Down arrows |
-| Strike point | Drag the cue-ball diagram | Focus the diagram, then arrow keys |
+| Strike point | Cue button, then drag the diagram | Focus the diagram, then arrow keys |
 | Shoot | Shoot button | Enter |
-| Physics view | Physics view button | P |
-| Camera | Behind ball / Top view button | — |
-| Mute | Mute button | M |
+| Physics view | Menu, then Physics view | P |
+| Camera | The view button names the view it switches to | — |
+| Game sounds, music, bar noise | Menu switches | M toggles game sounds |
 | Place the cue ball | Tap the cloth when the status asks | — |
-| Restart | Restart button | — |
+| Restart | Menu, then Restart | — |
+
+Play on the title screen starts the table and the sound. During a rack the screen keeps a small scoreboard, the power slider, Shoot, the view button, and Menu. Mode, level, physics, sound, rules, and restart are in that menu.
 
 Player versus computer is the default. Solo practice stays in the Mode menu. Easy, Medium, and Hard are in the Level menu, and Medium is the default.
 
 The camera button switches between two views, and the choice is remembered. Behind ball is the default: a low seat behind the cue ball that looks along the aim and turns as the aim changes. After the hit it eases back a little to follow the play, then settles behind the cue ball again. The computer's turn uses the same seat along the computer's aim. Top view looks straight down, shows the whole table as large as the free space allows, and lays the long side along the longer screen direction. The lamp is hidden in the top view. The top view does not move. If the system asks for reduced motion, the game starts in the top view. While you drag to aim in the behind-ball view, the camera holds still so the cloth stays under your finger. The last ball still finishes in slow motion, without moving the camera to another seat.
 
-Sound starts only after a click, tap, or key press. The mute button stays available after that.
+The table is drawn in chunky pixels with a brighter green cloth. The aim line is drawn afterwards so it stays sharp. Behind the ball, the far end of the room is a dim bar with shelves, unlabelled bottles, and people walking past. Top view keeps the cloth clear and shows only drinks on the outer rail and passing shadows. Reduced motion leaves the people still.
+
+Sound starts after Play, or after the first tap if the title screen is already gone. Music, bar noise, and game sounds each have a remembered switch. Both the lounge music and the bar noise are generated in the browser, stay quieter than the ball sounds, fade in, and pause while the tab is hidden.
 
 On a phone held upright, the long side of the table runs up the screen. Rendering drops to a lower pixel ratio and a smaller shadow map on a coarse pointer or a narrow window.
 
@@ -64,7 +68,7 @@ The computer reads the same table the player sees and returns a cue angle, speed
 
 It looks for a legal pot by aiming through the ghost-ball line for each legal ball and pocket, then checking that path and the path to the pocket. A short search with the real physics nudges the aim and the pace until that simulation drops the ball without a scratch. It prefers a leave that still offers another shot. If no pot holds up, it plays a safety that hits a legal ball and sends something to a rail. If that fails too, it still hits a legal ball, so the turn cannot stall.
 
-Easy, Medium, and Hard use the same planner. The difference is the error added after the shot is chosen. The error grows with cut angle and distance, and it is drawn from a seeded random source, so the same seed repeats the same shot. On its turn the computer pauses, lines the cue up, takes two practice strokes, and then strikes. Human controls stay locked until the balls stop.
+Easy, Medium, and Hard use the same planner. The difference is the error added after the shot is chosen. The error grows with cut angle and distance, and it is drawn from a seeded random source, so the same seed repeats the same shot. On its turn the computer pauses, lines the cue up, takes two practice strokes, and then strikes. The planned shot is kept even when planning finishes during the pause, so the cue still moves after "Computer is lining up the shot." If planning is still running at six seconds, the computer shoots the best legal shot found so far. Human controls stay locked until the balls stop.
 
 With ball in hand it places the cue ball on a free spot that leaves a makeable shot, behind the head string after a break foul.
 
@@ -125,16 +129,16 @@ Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a ra
 
 ```text
 src/physics/     Cloth motion, collisions, pockets, rack, prediction
-src/game/        8-ball rules, computer opponent, seeded random
-src/render/      Three.js table, generated textures, camera
-src/audio/       Synthesized collision sounds
+src/game/        8-ball rules, computer opponent, turn timing, seeded random
+src/render/      Three.js table, pixel pass, bar room, generated textures, camera
+src/audio/       Synthesized collision sounds, lounge music, and bar noise
 src/ui/          Scoreboard
 src/main.ts      Input, shot loop, overlay
 tests/           Headless physics and rules tests
 e2e/             Browser tests
 ```
 
-Textures, ball numbers, and sounds are generated in code. There are no network assets, accounts, or analytics.
+Textures, ball numbers, music, and sounds are generated in code. The interface uses Pixelify Sans, licensed under the SIL Open Font License. The licence is in `public/fonts/OFL.txt`. There are no accounts or analytics.
 
 ## Known limits
 
@@ -142,7 +146,8 @@ Textures, ball numbers, and sounds are generated in code. There are no network a
 - Cushion contact is treated as happening at ball-centre height. Sidespin changes the rebound; follow and draw into a rail are only approximate.
 - A free ball with english does not curve. The curve shows up when the ball meets a rail.
 - Pocket mouths and jaws are simplified circles and gaps, not the exact rubber profile of a tournament table.
-- Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again.
+- Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again. On a phone the pixel balls are small, so the colour and the stripe band matter more than the number.
+- On a short landscape screen the menu scrolls to reach Restart and Close.
 - The physics view predicts with the same stepper, sampled along the path. It is a guide for the shot you are lining up, not a second rules engine.
 - On a slow frame the game catches up in fixed steps, capped so a background tab does not jump minutes ahead.
 

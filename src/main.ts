@@ -194,7 +194,7 @@ function startGame(): void {
 
   let statusTimer = 0;
   const setStatus = (text: string) => {
-    if (statusNode.textContent === text && !statusNode.classList.contains("faded")) return;
+    if (statusNode.textContent === text) return;
     statusNode.textContent = text;
     statusNode.classList.remove("faded");
     window.clearTimeout(statusTimer);

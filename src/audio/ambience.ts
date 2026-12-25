@@ -141,7 +141,7 @@ export class BarAmbience {
 
     // A sparse muted line, different each chorus so the tune does not feel short.
     if (step % 8 === 6) {
-      const note = chord[(step / 8) % chord.length] ?? chord[0]!;
+      const note = chord[Math.floor(step / 8) % chord.length] ?? chord[0]!;
       this.sax(time, note * 2, 1.3);
     }
 
