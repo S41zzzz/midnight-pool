@@ -1,3 +1,5 @@
+import { BarAmbience } from "./ambience";
+
 /**
  * Collision sounds built with the Web Audio API.
  * Nothing plays until a user gesture starts the context.
@@ -7,6 +9,11 @@ export class TableSounds {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   muted = false;
+  readonly ambience = new BarAmbience();
+
+  get audio(): AudioContext | null {
+    return this.context;
+  }
 
   async unlock(): Promise<void> {
     if (!this.context) {
@@ -16,8 +23,10 @@ export class TableSounds {
       master.connect(context.destination);
       this.context = context;
       this.master = master;
+      this.ambience.attach(context);
     }
     if (this.context.state !== "running") await this.context.resume();
+    await this.ambience.start();
   }
 
   setMuted(muted: boolean): void {

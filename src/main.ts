@@ -60,6 +60,8 @@ const shootBtn = document.querySelector<HTMLButtonElement>("#shoot");
 const powerInput = document.querySelector<HTMLInputElement>("#power");
 const physicsBtn = document.querySelector<HTMLButtonElement>("#physics-toggle");
 const muteBtn = document.querySelector<HTMLButtonElement>("#mute-toggle");
+const musicBtn = document.querySelector<HTMLButtonElement>("#music-toggle");
+const barBtn = document.querySelector<HTMLButtonElement>("#bar-toggle");
 const cameraBtn = document.querySelector<HTMLButtonElement>("#camera-toggle");
 const modeSelect = document.querySelector<HTMLSelectElement>("#mode-select");
 const levelSelect = document.querySelector<HTMLSelectElement>("#level-select");
@@ -92,6 +94,8 @@ const shootNode = required(shootBtn, "shoot");
 const powerNode = required(powerInput, "power");
 const physicsNode = required(physicsBtn, "physics toggle");
 const muteNode = required(muteBtn, "mute");
+const musicNode = required(musicBtn, "music");
+const barNode = required(barBtn, "bar noise");
 const cameraNode = required(cameraBtn, "camera toggle");
 const modeNode = required(modeSelect, "mode");
 const levelNode = required(levelSelect, "level");
@@ -699,11 +703,34 @@ function startGame(): void {
     level = value === "easy" || value === "hard" ? value : "medium";
   });
 
+  const savedOn = (key: string) => window.localStorage.getItem(key) !== "off";
+  const paintSoundButtons = () => {
+    muteNode.setAttribute("aria-pressed", String(!sounds.muted));
+    muteNode.textContent = sounds.muted ? "Game sounds off" : "Game sounds";
+    musicNode.setAttribute("aria-pressed", String(sounds.ambience.musicOn));
+    musicNode.textContent = sounds.ambience.musicOn ? "Music" : "Music off";
+    barNode.setAttribute("aria-pressed", String(sounds.ambience.barOn));
+    barNode.textContent = sounds.ambience.barOn ? "Bar noise" : "Bar noise off";
+  };
+  sounds.setMuted(!savedOn("midnight-pool-game"));
+  sounds.ambience.musicOn = savedOn("midnight-pool-music");
+  sounds.ambience.barOn = savedOn("midnight-pool-bar");
+  paintSoundButtons();
+
   muteNode.addEventListener("click", () => {
-    const muted = muteNode.getAttribute("aria-pressed") !== "true";
-    muteNode.setAttribute("aria-pressed", String(muted));
-    muteNode.textContent = muted ? "Unmute" : "Mute";
-    sounds.setMuted(muted);
+    sounds.setMuted(!sounds.muted);
+    window.localStorage.setItem("midnight-pool-game", sounds.muted ? "off" : "on");
+    paintSoundButtons();
+  });
+  musicNode.addEventListener("click", () => {
+    sounds.ambience.setMusic(!sounds.ambience.musicOn);
+    window.localStorage.setItem("midnight-pool-music", sounds.ambience.musicOn ? "off" : "on");
+    paintSoundButtons();
+  });
+  barNode.addEventListener("click", () => {
+    sounds.ambience.setBar(!sounds.ambience.barOn);
+    window.localStorage.setItem("midnight-pool-bar", sounds.ambience.barOn ? "off" : "on");
+    paintSoundButtons();
   });
 
   const setRulesOpen = (open: boolean) => {
@@ -890,7 +917,12 @@ function startGame(): void {
   };
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) return;
+    sounds.ambience.setHidden(document.hidden);
+    if (document.hidden) {
+      void sounds.audio?.suspend();
+      return;
+    }
+    void sounds.audio?.resume();
     // A background tab pauses animation frames. Catch the computer up on return.
     lastTime = performance.now();
     tickComputer(lastTime);
