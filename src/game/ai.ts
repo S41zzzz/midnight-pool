@@ -29,9 +29,9 @@ interface Candidate {
 }
 
 const LEVEL = {
-  easy: { aim: 0.028, speed: 0.12, spin: 0.1, search: 3 },
-  medium: { aim: 0.012, speed: 0.06, spin: 0.045, search: 5 },
-  hard: { aim: 0.0016, speed: 0.02, spin: 0.004, search: 7 },
+  easy: { aim: 0.052, speed: 0.18, spin: 0.13, search: 2 },
+  medium: { aim: 0.006, speed: 0.03, spin: 0.02, search: 7 },
+  hard: { aim: 0.0007, speed: 0.01, spin: 0.002, search: 8 },
 } as const;
 
 function living(table: TableState): Ball[] {

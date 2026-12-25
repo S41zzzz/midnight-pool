@@ -362,6 +362,11 @@ label,
   font-weight: 600;
 }
 
+#camera-toggle {
+  min-width: 118px;
+  min-height: 44px;
+}
+
 #shoot:disabled {
   opacity: 0.5;
   cursor: default;
@@ -617,9 +622,10 @@ label,
     height: 52px;
   }
 
-  #shoot {
-    min-height: 36px;
-    min-width: 84px;
+  #shoot,
+  #camera-toggle {
+    min-height: 44px;
+    min-width: 96px;
   }
 
   #power {

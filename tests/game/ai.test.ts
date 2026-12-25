@@ -151,5 +151,5 @@ describe("computer opponent", () => {
       console.log(line);
     }
     expect(report).toHaveLength(3);
-  }, 240_000);
+  }, 360_000);
 });

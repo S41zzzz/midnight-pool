@@ -112,8 +112,10 @@ function readSeed(): number {
 
 function savedCamera(reducedMotion: boolean): CameraMode {
   const saved = window.localStorage.getItem("midnight-pool-camera");
-  if (saved === "steady" || saved === "dynamic") return saved;
-  return reducedMotion ? "steady" : "dynamic";
+  if (saved === "behind" || saved === "top") return saved;
+  if (saved === "dynamic") return "behind";
+  if (saved === "steady") return "top";
+  return reducedMotion ? "top" : "behind";
 }
 
 function startGame(): void {
@@ -143,9 +145,6 @@ function startGame(): void {
   let accumulator = 0;
   let cameraMode: CameraMode = savedCamera(reducedMotion);
   let aimLocked = false;
-  let orbitYaw = 0;
-  let orbitPitch = 0;
-  let zoom = 1;
   let cuePull = 0;
   let lastAnnouncement = "";
 
@@ -195,8 +194,12 @@ function startGame(): void {
       resultTextNode.textContent = match.message;
     }
     levelChoiceNode.hidden = match.mode !== "computer";
-    cameraNode.setAttribute("aria-pressed", String(cameraMode === "dynamic"));
-    cameraNode.textContent = cameraMode === "dynamic" ? "Dynamic camera" : "Steady camera";
+    cameraNode.setAttribute("aria-pressed", String(cameraMode === "top"));
+    cameraNode.textContent = cameraMode === "behind" ? "Behind ball" : "Top view";
+    cameraNode.setAttribute(
+      "aria-label",
+      cameraMode === "behind" ? "Behind ball view. Switch to top view." : "Top view. Switch to behind ball view.",
+    );
   };
 
   const drawSpinPad = () => {
@@ -568,32 +571,14 @@ function startGame(): void {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     void sounds.unlock();
     if (pointers.size === 1) {
-      aimLocked = true;
+      aimLocked = cameraMode === "behind";
       aimAt(event.clientX, event.clientY);
-    } else {
-      aimLocked = false;
     }
   });
   canvasNode.addEventListener("pointermove", (event) => {
     const previous = pointers.get(event.pointerId);
-    if (pointers.size >= 2 && previous) {
-      const before = [...pointers.values()];
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      const after = [...pointers.values()];
-      const a = before[0];
-      const b = before[1];
-      const c = after[0];
-      const d = after[1];
-      if (a && b && c && d) {
-        const prevDist = Math.hypot(a.x - b.x, a.y - b.y);
-        const nextDist = Math.hypot(c.x - d.x, c.y - d.y);
-        if (prevDist > 8) zoom = Math.min(1.6, Math.max(0.7, zoom * (prevDist / nextDist)));
-        orbitYaw += ((c.x + d.x) / 2 - (a.x + b.x) / 2) * 0.004;
-        orbitPitch += ((c.y + d.y) / 2 - (a.y + b.y) / 2) * 0.003;
-      }
-      return;
-    }
     if (previous) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size !== 1) return;
     if (event.buttons === 0 && !placing) return;
     aimAt(event.clientX, event.clientY);
   });
@@ -654,7 +639,7 @@ function startGame(): void {
   });
 
   cameraNode.addEventListener("click", () => {
-    cameraMode = cameraMode === "dynamic" ? "steady" : "dynamic";
+    cameraMode = cameraMode === "behind" ? "top" : "behind";
     window.localStorage.setItem("midnight-pool-camera", cameraMode);
     refreshControls();
   });
@@ -841,11 +826,7 @@ function startGame(): void {
         aimLocked,
         computerTurn: match.mode === "computer" && match.current === 1 && match.status === "playing",
         shotActive,
-        rackOver: match.status !== "playing",
         cuePull,
-        orbitYaw,
-        orbitPitch,
-        zoom,
       },
       rawDt,
     );

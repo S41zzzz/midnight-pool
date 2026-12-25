@@ -77,10 +77,18 @@ for (const size of sizes) {
 
   test(`keeps the scoreboard off the table on ${size.name}`, async ({ page }) => {
     await openGame(page, size.width, size.height);
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
     await page.getByTestId("camera-toggle").click();
-    await expect(page.locator("#table")).toHaveAttribute("data-camera", "steady");
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "top");
     await expect(page.locator("#table")).toHaveAttribute("data-table-inside", "true");
-    const scoreBottom = await page.evaluate(() => document.querySelector("#scoreboard")!.getBoundingClientRect().bottom);
+    await expect(page.locator("#table")).toHaveAttribute("data-lamp-clear", "true");
+    const scoreBottom = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll("#scoreboard, .score-side, #turn-label")]
+        .map((node) => node.getBoundingClientRect())
+        .filter((box) => box.height > 0 && box.width > 0);
+      return Math.max(0, ...boxes.map((box) => box.bottom));
+    });
+    expect(scoreBottom).toBeGreaterThan(8);
     expect(scoreBottom).toBeLessThan(size.height * 0.55);
   });
 }
@@ -109,6 +117,54 @@ test("switches to solo practice and starts a rematch from the result screen", as
   await expect(page.getByTestId("rack-score")).toContainText("You 1");
   await expect(page.getByTestId("turn-label")).toContainText("Computer to break");
 });
+
+for (const size of sizes) {
+  test(`starts a rematch from the result screen on ${size.name}`, async ({ page }) => {
+    await openGame(page, size.width, size.height);
+    await page.evaluate(() => {
+      const api = (window as unknown as { __midnightPool: { forceResult(winner: 0 | 1): void } }).__midnightPool;
+      api.forceResult(0);
+    });
+    await expect(page.getByTestId("result-panel")).toBeVisible();
+    await expect(page.getByTestId("rematch")).toBeVisible();
+    await page.getByTestId("rematch").click();
+    await expect(page.getByTestId("result-panel")).toBeHidden();
+    await expect(page.getByTestId("rack-score")).toContainText("You 1");
+    await expect(page.getByTestId("turn-label")).toContainText("Computer to break");
+  });
+}
+
+for (const size of sizes) {
+  test(`switches views and shoots in each on ${size.name}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openGame(page, size.width, size.height);
+    await page.getByTestId("mode-select").selectOption("solo");
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
+    await expect(page.getByTestId("camera-toggle")).toBeVisible();
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
+
+    await page.getByTestId("shoot").click();
+    await expect(page.getByTestId("status")).toContainText("Balls are moving");
+    await page.getByTestId("camera-toggle").click();
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "top");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Top view");
+    await expect(page.locator("#table")).toHaveAttribute("data-table-inside", "true");
+    await expect(page.locator("#table")).toHaveAttribute("data-lamp-clear", "true");
+
+    await expect(page.getByTestId("shoot")).toBeEnabled({ timeout: 40_000 });
+    await page.getByTestId("shoot").click();
+    await expect(page.getByTestId("status")).toContainText("Balls are moving");
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "top");
+
+    await expect(page.getByTestId("shoot")).toBeEnabled({ timeout: 40_000 });
+    await page.getByTestId("camera-toggle").click();
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
+    await page.getByTestId("shoot").click();
+    await expect(page.getByTestId("status")).toContainText("Balls are moving");
+    await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
+  });
+}
 
 test("keeps the controls usable on a phone-width screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

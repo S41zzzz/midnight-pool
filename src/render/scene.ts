@@ -4,7 +4,7 @@ import { HALF_LENGTH, HALF_WIDTH, pockets } from "../physics/table";
 import type { Ball, TableState } from "../physics/types";
 import {
   RAIL_THICKNESS,
-  fitTableCamera,
+  fitTopCamera,
   freeRect,
   lampBlocksTable,
   placeLamp,
@@ -14,12 +14,7 @@ import {
   type FrameResult,
   type PlayfieldInsets,
 } from "./framing";
-import {
-  constrainPose,
-  desiredPose,
-  easePose,
-  type CameraPose,
-} from "./broadcast";
+import { desiredBehindPose, easePose, type CameraPose } from "./broadcast";
 import { makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
 
 export interface PathLine {
@@ -27,7 +22,7 @@ export interface PathLine {
   points: { x: number; y: number }[];
 }
 
-export type CameraMode = "dynamic" | "steady";
+export type CameraMode = "behind" | "top";
 
 export interface ViewState {
   aimAngle: number;
@@ -41,11 +36,7 @@ export interface ViewState {
   aimLocked: boolean;
   computerTurn: boolean;
   shotActive: boolean;
-  rackOver: boolean;
   cuePull: number;
-  orbitYaw: number;
-  orbitPitch: number;
-  zoom: number;
 }
 
 interface BallView {
@@ -105,6 +96,7 @@ export class PoolScene {
   private insets: PlayfieldInsets = { top: 96, right: 8, bottom: 120, left: 8 };
   private frame: FrameResult | null = null;
   private pose: CameraPose | null = null;
+  private topKey = "";
 
   constructor(canvas: HTMLCanvasElement, quality: "high" | "low") {
     this.canvas = canvas;
@@ -161,8 +153,7 @@ export class PoolScene {
   }
 
   setPlayfield(insets: PlayfieldInsets): void {
-    // Store the free area only. Reframing here would snap a dynamic or
-    // aim-locked camera back to the steady view on every animation frame.
+    // Store the free area only. The top view reframes when this area changes.
     this.insets = insets;
   }
 
@@ -437,58 +428,41 @@ export class PoolScene {
     this.frameView(false);
   }
 
-  private frameView(finalBall: boolean): void {
-    this.applySteadyCamera(finalBall);
+  private frameView(_finalBall: boolean): void {
+    this.applyTopCamera();
   }
 
-  private applySteadyCamera(finalBall: boolean): void {
+  /** Straight-down view. Recomputed only when the canvas or the free area changes. */
+  private applyTopCamera(): void {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
-    const frame = fitTableCamera(
-      this.camera,
-      { width, height },
-      this.insets,
-      finalBall,
-    );
-    const lamp = placeLamp(
-      this.camera,
-      { width, height },
-      frame.table,
-      frame.portrait,
-      LAMP_RADIUS,
-      CORD_RADIUS,
-      this.insets.top,
-    );
-    if (!lamp) {
+    const key = [width, height, this.insets.top, this.insets.right, this.insets.bottom, this.insets.left].join(",");
+    if (this.frame && this.topKey === key && this.canvas.dataset.camera === "top") {
       this.lampFixture.visible = false;
-      this.lampLight.position.set(0, 2.2, 0);
-      this.lampLight.target.position.set(0, 0, 0);
-      frame.lampClear = true;
-    } else {
-      this.lampFixture.visible = true;
-      this.lampFixture.position.set(lamp.x, lamp.y, lamp.z);
-      // The shade can sit in the margin; the light stays high so the pool covers the cloth.
       this.lampLight.position.set(0, 2.25, 0);
       this.lampLight.target.position.set(0, 0, 0);
-      frame.lampClear = !lampBlocksTable(this.camera, {
-        x: lamp.x,
-        y: lamp.y,
-        z: lamp.z,
-        radius: LAMP_RADIUS,
-        cordTop: lamp.y + 0.9,
-        cordRadius: CORD_RADIUS,
-      });
+      return;
     }
+    const frame = fitTopCamera(this.camera, { width, height }, this.insets);
+    this.lampFixture.visible = false;
+    this.lampLight.position.set(0, 2.25, 0);
+    this.lampLight.target.position.set(0, 0, 0);
+    frame.lampClear = true;
     this.camera.clearViewOffset();
     this.frame = frame;
+    this.topKey = key;
+    this.pose = null;
     this.canvas.dataset.tableInside = frame.tableInside ? "true" : "false";
-    this.canvas.dataset.lampClear = frame.lampClear ? "true" : "false";
-    this.canvas.dataset.camera = "steady";
+    this.canvas.dataset.lampClear = "true";
+    this.canvas.dataset.camera = "top";
     this.canvas.dataset.tableBox = [frame.table.left, frame.table.top, frame.table.right, frame.table.bottom]
       .map((value) => value.toFixed(1))
       .join(",");
     this.canvas.dataset.freeBox = [frame.free.left, frame.free.top, frame.free.right, frame.free.bottom]
       .map((value) => value.toFixed(1))
+      .join(",");
+    this.canvas.dataset.camPos = [this.camera.position.x, this.camera.position.y, this.camera.position.z]
+      .map((value) => value.toFixed(2))
       .join(",");
   }
 
@@ -508,13 +482,12 @@ export class PoolScene {
   }
 
   sync(state: TableState, view: ViewState, dt: number): void {
-    if (view.cameraMode === "steady") {
-      this.applySteadyCamera(view.finalBall && !view.reducedMotion);
-      this.applyOrbit(view);
+    if (view.cameraMode === "top") {
+      this.applyTopCamera();
     } else if (view.aimLocked && this.pose) {
-      this.holdBroadcastPose(state);
+      this.holdBehindPose();
     } else {
-      this.applyBroadcastCamera(state, view, dt);
+      this.applyBehindCamera(state, view, dt);
     }
 
     for (const ball of state.balls) {
@@ -569,130 +542,55 @@ export class PoolScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private applyOrbit(view: ViewState): void {
-    if (Math.abs(view.orbitYaw) < 1e-4 && Math.abs(view.orbitPitch) < 1e-4 && Math.abs(view.zoom - 1) < 1e-3) {
-      return;
-    }
-    const target = new THREE.Vector3(0, 0.02, 0);
-    const offset = this.camera.position.clone().sub(target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    spherical.theta += view.orbitYaw;
-    spherical.phi = THREE.MathUtils.clamp(spherical.phi + view.orbitPitch, 0.18, 1.25);
-    spherical.radius *= view.zoom;
-    offset.setFromSpherical(spherical);
-    this.camera.position.copy(target).add(offset);
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(target);
-    this.camera.updateMatrixWorld(true);
-  }
-
-  private applyBroadcastCamera(state: TableState, view: ViewState, dt: number): void {
+  private applyBehindCamera(state: TableState, view: ViewState, dt: number): void {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
     const portrait = height > width;
-    const cramped = height < 520;
     this.camera.aspect = width / Math.max(1, height);
-    this.camera.fov = portrait ? 50 : cramped ? 48 : 46;
+    this.camera.fov = portrait ? 52 : height < 520 ? 50 : 48;
     this.camera.near = 0.05;
     this.camera.far = 30;
     this.camera.up.set(0, 1, 0);
 
-    const raw = desiredPose({
+    const wanted = desiredBehindPose({
       table: state,
       aimAngle: view.aimAngle,
       shotActive: view.shotActive,
-      finalBall: view.finalBall,
-      computerTurn: view.computerTurn && !view.shotActive,
-      rackOver: view.rackOver,
-      portrait,
-      cramped,
-      reducedMotion: view.reducedMotion,
+      cramped: height < 520,
     });
-    const wanted = constrainPose(raw, state);
-    const zoomed = wanted.position.clone().sub(wanted.target).multiplyScalar(view.zoom).add(wanted.target);
-    wanted.position.copy(zoomed);
-
-    // Fit the destination before easing so the camera never fights a dolly
-    // on the next frame. Pocket close-ups keep their tighter crop.
-    if (!raw.closeLook) {
-      this.camera.position.copy(wanted.position);
-      this.camera.lookAt(wanted.target);
-      this.camera.updateMatrixWorld(true);
-      this.camera.updateProjectionMatrix();
-      this.shiftIntoPlayfield(width, height);
-      this.fitBroadcastToPlayfield(width, height, wanted.target, state);
-      wanted.position.copy(this.camera.position);
-    }
-
     if (!this.pose) this.pose = { position: wanted.position.clone(), target: wanted.target.clone() };
     this.pose = easePose(this.pose, wanted, dt, view.reducedMotion);
-    this.pose = constrainPose(this.pose, state);
 
     this.camera.position.copy(this.pose.position);
     this.camera.lookAt(this.pose.target);
-    let look = this.pose.target;
-    if (Math.abs(view.orbitYaw) > 1e-4 || Math.abs(view.orbitPitch) > 1e-4) {
-      const target = this.pose.target.clone();
-      const offset = this.camera.position.clone().sub(target);
-      const spherical = new THREE.Spherical().setFromVector3(offset);
-      spherical.theta += view.orbitYaw;
-      spherical.phi = THREE.MathUtils.clamp(spherical.phi + view.orbitPitch, 0.2, 1.32);
-      offset.setFromSpherical(spherical);
-      const orbited = constrainPose(
-        { position: target.clone().add(offset), target },
-        state,
-      );
-      this.camera.position.copy(orbited.position);
-      this.camera.lookAt(orbited.target);
-      look = orbited.target;
-    }
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();
     this.shiftIntoPlayfield(width, height);
-    // The destination is already fitted. Fitting the eased pose again
-    // fought that seat and made the desktop camera jitter. Only pull back
-    // if the in-between pose would clip a rail.
-    this.keepTableInPlayfield(width, height, look, state);
-    this.pose.position.copy(this.camera.position);
-
-    this.placeDynamicLamp(width, height, portrait);
-    const table = projectTable(this.camera, { width, height }, tableBodyPoints());
-    const free = freeRect({ width, height }, this.insets);
-    this.canvas.dataset.tableInside = rectInside(table, free) ? "true" : "false";
-    this.canvas.dataset.tableBox = [table.left, table.top, table.right, table.bottom]
-      .map((value) => value.toFixed(1))
-      .join(",");
-    this.canvas.dataset.freeBox = [free.left, free.top, free.right, free.bottom]
-      .map((value) => value.toFixed(1))
-      .join(",");
-    this.canvas.dataset.camera = "dynamic";
-    this.canvas.dataset.camPos = [this.camera.position.x, this.camera.position.y, this.camera.position.z]
-      .map((value) => value.toFixed(2))
-      .join(",");
-    this.canvas.dataset.camTarget = [look.x, look.y, look.z].map((value) => value.toFixed(2)).join(",");
-    this.canvas.dataset.closeLook = raw.closeLook ? "true" : "false";
-    this.canvas.dataset.shotActive = view.shotActive ? "true" : "false";
-    this.canvas.dataset.computerTurn = view.computerTurn ? "true" : "false";
+    this.placeBehindLamp(width, height, portrait);
+    this.markBehindFrame(width, height, view);
   }
 
-  /** Hold the last dynamic pose while a finger is dragging to aim. */
-  private holdBroadcastPose(state: TableState): void {
+  /** Hold the behind-ball pose while a finger is dragging to aim. */
+  private holdBehindPose(): void {
     if (!this.pose) return;
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
     const portrait = height > width;
     this.camera.aspect = width / Math.max(1, height);
-    this.camera.fov = portrait ? 50 : height < 520 ? 48 : 46;
+    this.camera.fov = portrait ? 52 : height < 520 ? 50 : 48;
     this.camera.near = 0.05;
     this.camera.far = 30;
     this.camera.up.set(0, 1, 0);
-    this.pose = constrainPose(this.pose, state);
     this.camera.position.copy(this.pose.position);
     this.camera.lookAt(this.pose.target);
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();
     this.shiftIntoPlayfield(width, height);
-    this.placeDynamicLamp(width, height, portrait);
+    this.placeBehindLamp(width, height, portrait);
+    this.canvas.dataset.camera = "behind";
+  }
+
+  private markBehindFrame(width: number, height: number, view: ViewState): void {
     const table = projectTable(this.camera, { width, height }, tableBodyPoints());
     const free = freeRect({ width, height }, this.insets);
     this.canvas.dataset.tableInside = rectInside(table, free) ? "true" : "false";
@@ -702,145 +600,16 @@ export class PoolScene {
     this.canvas.dataset.freeBox = [free.left, free.top, free.right, free.bottom]
       .map((value) => value.toFixed(1))
       .join(",");
-    this.canvas.dataset.camera = "dynamic";
+    this.canvas.dataset.camera = "behind";
+    this.canvas.dataset.camPos = [this.camera.position.x, this.camera.position.y, this.camera.position.z]
+      .map((value) => value.toFixed(2))
+      .join(",");
+    this.canvas.dataset.shotActive = view.shotActive ? "true" : "false";
+    this.canvas.dataset.computerTurn = view.computerTurn ? "true" : "false";
   }
 
-  /** Dolly out only when a rail would leave the free playfield. */
-  private keepTableInPlayfield(
-    width: number,
-    height: number,
-    target: THREE.Vector3,
-    state: TableState,
-  ): void {
-    const viewport = { width, height };
-    const free = freeRect(viewport, this.insets);
-    for (let i = 0; i < 16; i++) {
-      this.camera.updateMatrixWorld(true);
-      this.camera.updateProjectionMatrix();
-      this.shiftIntoPlayfield(width, height);
-      const box = projectTable(this.camera, viewport, tableBodyPoints());
-      if (rectInside(box, free) && Number.isFinite(box.left)) return;
-      const offset = this.camera.position.clone().sub(target);
-      // A close look that cannot fit must not keep pulling back on later frames.
-      if (offset.length() > 7.5) return;
-      offset.multiplyScalar(1.06);
-      const next = constrainPose({ position: target.clone().add(offset), target }, state);
-      this.camera.position.copy(next.position);
-      this.camera.lookAt(target);
-    }
-  }
-
-  /**
-   * Keep the cloth inside the free playfield and as large as that area allows.
-   * The cue stick is left out of the fit: a point behind the camera used to
-   * pull the seat back until the table sat small in the middle of the screen.
-   * Pocket close-ups skip this so the drop can fill the frame.
-   */
-  private fitBroadcastToPlayfield(
-    width: number,
-    height: number,
-    target: THREE.Vector3,
-    state: TableState,
-  ): void {
-    const viewport = { width, height };
-    const portrait = height > width;
-    const free = freeRect(viewport, this.insets);
-    // Leave a strip above the cloth so the lamp can hang clear of play.
-    if (portrait) free.top += 42;
-    else if (height >= 520) free.top += 22;
-    const outline = tableBodyPoints();
-    const heightCap = height > width ? 6.4 : height < 520 ? 2.8 : 3.8;
-
-    const measure = () => {
-      this.camera.updateMatrixWorld(true);
-      this.camera.updateProjectionMatrix();
-      this.shiftIntoPlayfield(width, height);
-      return projectTable(this.camera, viewport, outline);
-    };
-
-    const fits = () => {
-      const box = measure();
-      return Number.isFinite(box.left) && rectInside(box, free);
-    };
-
-    const setDistance = (distance: number) => {
-      const offset = this.camera.position.clone().sub(target);
-      if (offset.lengthSq() < 1e-8) return;
-      offset.normalize().multiplyScalar(distance);
-      const next = constrainPose({ position: target.clone().add(offset), target }, state);
-      if (next.position.y > heightCap) next.position.y = heightCap;
-      this.camera.position.copy(next.position);
-      this.camera.lookAt(target);
-    };
-
-    const panToCenter = () => {
-      for (let i = 0; i < 10; i++) {
-        const box = measure();
-        if (!Number.isFinite(box.left)) return;
-        const dx = (free.left + free.right) / 2 - (box.left + box.right) / 2;
-        const dy = (free.top + free.bottom) / 2 - (box.top + box.bottom) / 2;
-        if (Math.abs(dx) < 0.8 && Math.abs(dy) < 0.8) return;
-        const distance = this.camera.position.distanceTo(target);
-        const worldPerPixel =
-          (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) /
-          Math.max(1, height);
-        const right = new THREE.Vector3();
-        const up = new THREE.Vector3();
-        const forward = new THREE.Vector3();
-        this.camera.matrixWorld.extractBasis(right, up, forward);
-        const shift = right
-          .multiplyScalar(-dx * worldPerPixel)
-          .add(up.multiplyScalar(dy * worldPerPixel));
-        this.camera.position.add(shift);
-        target.add(shift);
-        // Keep the seat in a readable band. A pan may change height a little;
-        // refusing that change left the cloth stuck low and too small to enlarge.
-        if (this.camera.position.y > heightCap) this.camera.position.y = heightCap;
-        if (this.camera.position.y < 0.42) this.camera.position.y = 0.42;
-        target.y = 0.03;
-        this.camera.lookAt(target);
-        this.camera.updateMatrixWorld(true);
-      }
-    };
-
-    if (!fits()) {
-      let distance = this.camera.position.distanceTo(target);
-      for (let i = 0; i < 24 && !fits(); i++) {
-        distance = Math.min(12, distance * 1.06);
-        setDistance(distance);
-      }
-    }
-
-    panToCenter();
-
-    // Closest seat that still keeps every rail inside the free area.
-    let far = Math.max(0.9, this.camera.position.distanceTo(target));
-    if (!fits()) {
-      for (let i = 0; i < 16 && !fits(); i++) {
-        far = Math.min(12, far * 1.05);
-        setDistance(far);
-      }
-    }
-    let near = Math.max(0.72, far * 0.28);
-    for (let i = 0; i < 18; i++) {
-      const mid = (near + far) / 2;
-      setDistance(mid);
-      if (fits()) far = mid;
-      else near = mid;
-    }
-    setDistance(far);
-    panToCenter();
-    if (!fits()) {
-      let distance = this.camera.position.distanceTo(target);
-      for (let i = 0; i < 14 && !fits(); i++) {
-        distance = Math.min(12, distance * 1.03);
-        setDistance(distance);
-      }
-    }
-  }
-
-  /** Hang the lamp in the dark margin when the dynamic camera leaves a gap above the cloth. */
-  private placeDynamicLamp(width: number, height: number, portrait: boolean): void {
+  /** Show the lamp only when it stays off the cloth. Never move the camera to dodge it. */
+  private placeBehindLamp(width: number, height: number, portrait: boolean): void {
     const table = projectTable(this.camera, { width, height }, tableBodyPoints());
     const lamp = placeLamp(
       this.camera,
@@ -851,17 +620,13 @@ export class PoolScene {
       CORD_RADIUS,
       this.insets.top,
     );
+    this.lampLight.position.set(0, 2.25, 0);
+    this.lampLight.target.position.set(0, 0, 0);
     if (!lamp) {
       this.lampFixture.visible = false;
-      this.lampLight.position.set(0, 2.25, 0);
-      this.lampLight.target.position.set(0, 0, 0);
       this.canvas.dataset.lampClear = "true";
       return;
     }
-    this.lampFixture.visible = true;
-    this.lampFixture.position.set(lamp.x, lamp.y, lamp.z);
-    this.lampLight.position.set(0, 2.25, 0);
-    this.lampLight.target.position.set(0, 0, 0);
     const clear = !lampBlocksTable(this.camera, {
       x: lamp.x,
       y: lamp.y,
@@ -876,9 +641,14 @@ export class PoolScene {
       shade.right > table.left &&
       shade.top < table.bottom + 4 &&
       shade.bottom > table.top - 4;
-    const clearOfCloth = clear && !overlapsTable;
-    if (!clearOfCloth) this.lampFixture.visible = false;
-    this.canvas.dataset.lampClear = clearOfCloth ? "true" : "false";
+    if (!clear || overlapsTable) {
+      this.lampFixture.visible = false;
+      this.canvas.dataset.lampClear = "true";
+      return;
+    }
+    this.lampFixture.visible = true;
+    this.lampFixture.position.set(lamp.x, lamp.y, lamp.z);
+    this.canvas.dataset.lampClear = "true";
   }
 
   /** Keep the dynamic view centred in the free area between the scoreboard and the controls. */

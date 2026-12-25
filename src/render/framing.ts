@@ -124,27 +124,6 @@ export function rectInside(inner: ScreenRect, outer: ScreenRect): boolean {
   );
 }
 
-function placeCamera(
-  camera: THREE.PerspectiveCamera,
-  target: THREE.Vector3,
-  portrait: boolean,
-  elevation: number,
-  distance: number,
-): void {
-  const horizontal = Math.cos(elevation) * distance;
-  const height = Math.sin(elevation) * distance;
-  if (portrait) {
-    camera.up.set(1, 0, 0);
-    camera.position.set(target.x - horizontal, target.y + height, target.z);
-  } else {
-    camera.up.set(0, 1, 0);
-    camera.position.set(target.x, target.y + height, target.z + horizontal);
-  }
-  camera.lookAt(target);
-  camera.updateMatrixWorld(true);
-  camera.updateProjectionMatrix();
-}
-
 function tableFits(
   camera: THREE.PerspectiveCamera,
   viewport: ViewportSize,
@@ -160,38 +139,47 @@ function tableFits(
   );
 }
 
+function placeTopCamera(
+  camera: THREE.PerspectiveCamera,
+  target: THREE.Vector3,
+  portrait: boolean,
+  height: number,
+): void {
+  camera.position.set(target.x, target.y + height, target.z);
+  // Portrait screens stand the long rails up the screen. Wider screens lay them across.
+  if (portrait) camera.up.set(1, 0, 0);
+  else camera.up.set(0, 0, -1);
+  camera.lookAt(target);
+  camera.updateMatrixWorld(true);
+  camera.updateProjectionMatrix();
+}
+
 /**
- * Pull the camera back until the whole table fits in the free rectangle,
- * then slide the view so the table sits in the middle of that rectangle
- * rather than the middle of the canvas.
+ * Straight-down view. Raise the camera until the whole table fits in the
+ * free rectangle, then slide it so the table sits in the middle of that area.
  */
-export function fitTableCamera(
+export function fitTopCamera(
   camera: THREE.PerspectiveCamera,
   viewport: ViewportSize,
   insets: PlayfieldInsets,
-  _finalBall: boolean,
 ): FrameResult {
   const portrait = viewport.height > viewport.width;
   const free = freeRect(viewport, insets);
   camera.aspect = viewport.width / Math.max(1, viewport.height);
-  camera.fov = portrait ? 46 : 40;
+  camera.fov = portrait ? 42 : 38;
   camera.near = 0.05;
-  camera.far = 30;
+  camera.far = 40;
 
-  // Keep the same camera on the last ball. Raising it mid-shot hid the lamp,
-  // jumped the table, and turned the near rail into a white specular band.
-  const elevation = portrait ? 0.9 : 0.78;
   const target = new THREE.Vector3(0, 0.02, 0);
-
-  let low = 1.2;
-  let high = 16;
+  let low = 1.4;
+  let high = 18;
   for (let i = 0; i < 22; i++) {
     const mid = (low + high) / 2;
-    placeCamera(camera, target, portrait, elevation, mid);
+    placeTopCamera(camera, target, portrait, mid);
     if (tableFits(camera, viewport, free)) high = mid;
     else low = mid;
   }
-  placeCamera(camera, target, portrait, elevation, high);
+  placeTopCamera(camera, target, portrait, high);
 
   const freeCenterX = (free.left + free.right) / 2;
   const freeCenterY = (free.top + free.bottom) / 2;
@@ -209,7 +197,6 @@ export function fitTableCamera(
     const up = new THREE.Vector3();
     const forward = new THREE.Vector3();
     camera.matrixWorld.extractBasis(right, up, forward);
-    // Moving the camera right shifts the table left on screen.
     const shift = right
       .multiplyScalar(-dx * worldPerPixel)
       .add(up.multiplyScalar(dy * worldPerPixel));
@@ -219,15 +206,11 @@ export function fitTableCamera(
     camera.updateMatrixWorld(true);
   }
 
-  // A pan can push a corner out. Ease back until the outline is clear again.
   if (!rectInside(projectTable(camera, viewport), free)) {
-    let distance = camera.position.distanceTo(target);
+    let height = camera.position.y - target.y;
     for (let i = 0; i < 12; i++) {
-      distance *= 1.03;
-      const offset = camera.position.clone().sub(target).normalize().multiplyScalar(distance);
-      camera.position.copy(target).add(offset);
-      camera.lookAt(target);
-      camera.updateMatrixWorld(true);
+      height *= 1.03;
+      placeTopCamera(camera, target, portrait, height);
       if (rectInside(projectTable(camera, viewport), free)) break;
     }
   }

@@ -30,14 +30,14 @@ If the browser cannot start WebGL, the page says so instead of showing a blank c
 | Strike point | Drag the cue-ball diagram | Focus the diagram, then arrow keys |
 | Shoot | Shoot button | Enter |
 | Physics view | Physics view button | P |
-| Camera | Dynamic camera button | — |
+| Camera | Behind ball / Top view button | — |
 | Mute | Mute button | M |
 | Place the cue ball | Tap the cloth when the status asks | — |
 | Restart | Restart button | — |
 
 Player versus computer is the default. Solo practice stays in the Mode menu. Easy, Medium, and Hard are in the Level menu, and Medium is the default.
 
-The camera button switches between the broadcast view and the steady table view. The choice is remembered. On a tall screen the broadcast view sits low behind the cue ball and follows the aim. On a short landscape phone it sits off the near side so the table stays large. After the hit the camera pulls back and follows the balls, and it moves closer when a ball is about to drop. A two-finger drag orbits and pinches to zoom. If the system asks for reduced motion, the steady view is the default. While you drag to aim, the camera holds still so the cloth stays under your finger.
+The camera button switches between two views, and the choice is remembered. Behind ball is the default: a low seat behind the cue ball that looks along the aim and turns as the aim changes. After the hit it eases back a little to follow the play, then settles behind the cue ball again. The computer's turn uses the same seat along the computer's aim. Top view looks straight down, shows the whole table as large as the free space allows, and lays the long side along the longer screen direction. The lamp is hidden in the top view. The top view does not move. If the system asks for reduced motion, the game starts in the top view. While you drag to aim in the behind-ball view, the camera holds still so the cloth stays under your finger. The last ball still finishes in slow motion, without moving the camera to another seat.
 
 Sound starts only after a click, tap, or key press. The mute button stays available after that.
 
@@ -119,7 +119,7 @@ npm run lint
 npm run typecheck
 ```
 
-Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a rail, tunnelling, pocketing, jaw rattles, determinism, two-player 8-ball rules, and the computer. The computer tests check that a seeded layout repeats, that planning does not edit the table, that stronger levels pot more often, and that computer-versus-computer racks finish. Playwright covers a human shot, the hand-over to the computer, the scoreboard, mode and level choice, and rematch at desktop, 390×844, and 844×390. GitHub Actions runs lint, type check, unit tests, the production build, and the end-to-end tests.
+Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a rail, tunnelling, pocketing, jaw rattles, determinism, two-player 8-ball rules, and the computer. The computer tests check that a seeded layout repeats, that planning does not edit the table, that stronger levels pot more often, and that computer-versus-computer racks finish. Playwright covers a human shot, the hand-over to the computer, the scoreboard, mode and level choice, rematch, and switching between the behind-ball and top views with a shot in each, at desktop, 390×844, and 844×390. GitHub Actions runs lint, type check, unit tests, the production build, and the end-to-end tests.
 
 ## Project structure
 
