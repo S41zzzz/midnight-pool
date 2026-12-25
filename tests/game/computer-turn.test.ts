@@ -93,6 +93,40 @@ describe("computer turn", () => {
     expect(turn.phase).toBe("line");
   });
 
+  it("leaves the lining-up state when planning is slow or fails", () => {
+    const { table, match } = openTable();
+    const fallback = fallbackShot(table, match);
+
+    // The message is already on screen. Planning then stalls, so the turn
+    // keeps the best shot found before the stall.
+    let slow = startComputerTurn(0, false);
+    slow = storePlan(slow, earlier);
+    slow = advanceComputerTurn(slow, 420);
+    expect(slow.phase).toBe("line");
+    expect(slow.plan).toEqual(earlier);
+    slow = advanceComputerTurn(slow, 420 + COMPUTER_LINE_MS);
+    expect(slow.phase).toBe("practice");
+
+    // Planning fails after the same message. The safety shot replaces the
+    // missing plan, and the cue is not left frozen on the lining-up line.
+    let failed = startComputerTurn(0, false);
+    failed = {
+      ...failed,
+      phase: "line",
+      lineUntil: 420 + COMPUTER_LINE_MS,
+    };
+    expect(failed.plan).toBeNull();
+    const recovered = shotWhenTimeRunsOut(null, null, fallback);
+    failed = storePlan(failed, recovered);
+    failed = advanceComputerTurn(failed, 420 + COMPUTER_LINE_MS);
+    expect(failed.phase).toBe("practice");
+    expect(failed.plan).toEqual(fallback);
+    expect(shotIsLegalToTake(failed.plan!.shot)).toBe(true);
+
+    failed = advanceComputerTurn(failed, COMPUTER_SHOT_DEADLINE_MS);
+    expect(failed.phase).toBe("strike");
+  });
+
   it("moves on from the lining-up state once a plan is present", () => {
     let turn = startComputerTurn(0, false);
     turn = storePlan(turn, plan);
