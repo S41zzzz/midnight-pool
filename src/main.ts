@@ -860,6 +860,29 @@ function startGame(): void {
           message: match.message,
         };
       },
+      seatCue(x: number, y: number, aim: number) {
+        const cue = cueBall(table);
+        cue.pocketed = false;
+        cue.x = x;
+        cue.y = y;
+        cue.vx = 0;
+        cue.vy = 0;
+        cue.wx = 0;
+        cue.wy = 0;
+        cue.wz = 0;
+        placing = false;
+        ghost = null;
+        aimAngle = aim;
+        match = {
+          ...match,
+          ballInHand: "none",
+          breakShot: false,
+          message: "Cue ball placed. Your shot.",
+          announcement: "Cue ball placed. Your shot.",
+        };
+        predictionDirty = true;
+        refreshControls();
+      },
       assignGroups() {
         for (const ball of table.balls) {
           if (ball.id === 1 || ball.id === 2) ball.pocketed = true;

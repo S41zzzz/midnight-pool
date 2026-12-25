@@ -1,7 +1,16 @@
 import * as THREE from "three";
 import type { Ball, TableState } from "../physics/types";
 import { HALF_LENGTH, HALF_WIDTH } from "../physics/table";
-import { TABLE_OUTER_HALF_LENGTH, TABLE_OUTER_HALF_WIDTH } from "./framing";
+import { RAIL_THICKNESS, TABLE_OUTER_HALF_LENGTH, TABLE_OUTER_HALF_WIDTH } from "./framing";
+
+/** Stay inside the glasses and patrons that stand just outside the rails. */
+const SIDE_CLEAR = HALF_WIDTH + RAIL_THICKNESS + 0.22;
+const FOOT_CLEAR = HALF_LENGTH + RAIL_THICKNESS + 0.18;
+const HEAD_CLEAR = -(HALF_LENGTH + RAIL_THICKNESS + 0.78);
+/** High enough to see the cue over a side or foot rail, and above the cue stick. */
+const RAIL_SEAT_HEIGHT = 1.85;
+/** The head side has room to sit further back, so the far end of the table stays in view. */
+const HEAD_SEAT_HEIGHT = 1.42;
 
 export interface CameraPose {
   position: THREE.Vector3;
@@ -51,19 +60,49 @@ export function behindPose(table: TableState, aimAngle: number, back = 1.18, hei
     distance += 0.08;
   }
   const position = new THREE.Vector3(cue.x - dirX * distance, height, cue.y - dirZ * distance);
-  // A cue frozen against the rail sits behind that rail from this seat. The rail
-  // top is above the ball centre, so a low seat hides the cue. Lift the seat
-  // only in that case; the usual behind view stays where it was.
-  const againstRail =
-    (position.z > HALF_WIDTH && cue.y > HALF_WIDTH - 0.18) ||
-    (position.z < -HALF_WIDTH && cue.y < -HALF_WIDTH + 0.18) ||
-    (position.x > HALF_LENGTH && cue.x > HALF_LENGTH - 0.18) ||
-    (position.x < -HALF_LENGTH && cue.x < -HALF_LENGTH + 0.18);
-  if (againstRail) position.y = Math.max(position.y, 1.32);
+  keepSeatClear(position, cue);
   return {
     position,
     target: new THREE.Vector3(cue.x + dirX * lookAhead, 0.03, cue.y + dirZ * lookAhead),
   };
+}
+
+/**
+ * A seat behind a cue frozen on a rail lands in the glasses and shelves, and the
+ * rail hides the ball. Keep the camera in the open gap and raise it so the cue
+ * stays visible. The usual seat, away from the rails, is left alone.
+ */
+export function keepSeatClear(position: THREE.Vector3, cue: { x: number; y: number }): void {
+  const nearRail =
+    cue.x > HALF_LENGTH - 0.22 ||
+    cue.x < -(HALF_LENGTH - 0.22) ||
+    cue.y > HALF_WIDTH - 0.22 ||
+    cue.y < -(HALF_WIDTH - 0.22);
+  if (!nearRail) return;
+  let moved = false;
+  if (position.z > SIDE_CLEAR) {
+    position.z = SIDE_CLEAR;
+    moved = true;
+  } else if (position.z < -SIDE_CLEAR) {
+    position.z = -SIDE_CLEAR;
+    moved = true;
+  }
+  if (position.x > FOOT_CLEAR) {
+    position.x = FOOT_CLEAR;
+    moved = true;
+  } else if (position.x < HEAD_CLEAR) {
+    position.x = HEAD_CLEAR;
+    moved = true;
+  }
+  const outsideRail =
+    (position.z > HALF_WIDTH && cue.y > HALF_WIDTH - 0.2) ||
+    (position.z < -HALF_WIDTH && cue.y < -(HALF_WIDTH - 0.2)) ||
+    (position.x > HALF_LENGTH && cue.x > HALF_LENGTH - 0.2) ||
+    (position.x < -HALF_LENGTH && cue.x < -(HALF_LENGTH - 0.2));
+  if (moved || outsideRail) {
+    const headOnly = cue.x < -(HALF_LENGTH - 0.22) && Math.abs(cue.y) < HALF_WIDTH - 0.22;
+    position.y = Math.max(position.y, headOnly ? HEAD_SEAT_HEIGHT : RAIL_SEAT_HEIGHT);
+  }
 }
 
 /** After the hit, ease back a little and follow the balls that are still moving. */

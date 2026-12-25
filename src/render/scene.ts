@@ -14,7 +14,7 @@ import {
   type FrameResult,
   type PlayfieldInsets,
 } from "./framing";
-import { desiredBehindPose, easePose, type CameraPose } from "./broadcast";
+import { desiredBehindPose, easePose, keepSeatClear, type CameraPose } from "./broadcast";
 import { BarRoom } from "./bar";
 import type { AimGuide } from "../game/aimGuide";
 import { makeBallMaterial, makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
@@ -775,6 +775,7 @@ export class PoolScene {
     const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
     const start = this.camera.position.clone();
     for (let step = 0; step < 5; step++) {
+      if (cue) keepSeatClear(this.camera.position, cue);
       this.camera.lookAt(target);
       this.camera.updateMatrixWorld(true);
       this.camera.updateProjectionMatrix();
@@ -790,7 +791,12 @@ export class PoolScene {
       // Stay at the seat height. Rising pulls the camera into the lamp.
       this.camera.position.x += (awayX / span) * 0.1;
       this.camera.position.z += (awayZ / span) * 0.1;
+      if (cue) keepSeatClear(this.camera.position, cue);
     }
+    this.camera.lookAt(target);
+    this.camera.updateMatrixWorld(true);
+    this.camera.updateProjectionMatrix();
+    if (cue) keepSeatClear(this.camera.position, cue);
     this.camera.lookAt(target);
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();

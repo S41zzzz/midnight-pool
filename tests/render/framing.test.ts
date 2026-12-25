@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { behindPose } from "../../src/render/broadcast";
 import {
   fitTopCamera,
   lampBlocksTable,
+  RAIL_THICKNESS,
   type PlayfieldInsets,
   type ViewportSize,
 } from "../../src/render/framing";
+import { createRack } from "../../src/physics/rack";
+import { CENTER_MAX_X, CENTER_MAX_Y, HALF_LENGTH, HALF_WIDTH } from "../../src/physics/table";
 
 const cases: { name: string; viewport: ViewportSize; insets: PlayfieldInsets }[] = [
   {
@@ -53,6 +57,33 @@ describe("table framing", () => {
     fitTopCamera(last, viewport, insets);
     expect(open.position.distanceTo(last.position)).toBeLessThan(1e-6);
     expect(open.quaternion.angleTo(last.quaternion)).toBeLessThan(1e-6);
+  });
+
+  it("leaves the opening behind seat alone", () => {
+    const pose = behindPose(createRack(), 0);
+    expect(pose.position.y).toBeCloseTo(0.86, 5);
+    expect(pose.position.x).toBeLessThan(-1.7);
+  });
+
+  it("keeps the behind seat clear of the rail furniture when the cue is frozen", () => {
+    const table = createRack();
+    const cue = table.balls.find((ball) => ball.id === 0);
+    if (!cue) throw new Error("cue");
+    const seats = [
+      { x: 0.1, y: CENTER_MAX_Y, aim: -Math.PI / 2 },
+      { x: -0.2, y: -CENTER_MAX_Y, aim: Math.PI / 2 },
+      { x: CENTER_MAX_X, y: 0, aim: Math.PI },
+      { x: -CENTER_MAX_X, y: 0, aim: 0 },
+    ];
+    for (const seat of seats) {
+      cue.x = seat.x;
+      cue.y = seat.y;
+      const pose = behindPose(table, seat.aim);
+      expect(Math.abs(pose.position.z)).toBeLessThanOrEqual(HALF_WIDTH + RAIL_THICKNESS + 0.22 + 1e-6);
+      expect(pose.position.x).toBeLessThanOrEqual(HALF_LENGTH + RAIL_THICKNESS + 0.18 + 1e-6);
+      expect(pose.position.x).toBeGreaterThanOrEqual(-(HALF_LENGTH + RAIL_THICKNESS + 0.78) - 1e-6);
+      expect(pose.position.y).toBeGreaterThanOrEqual(seat.x < 0 && Math.abs(seat.y) < 0.2 ? 1.42 : 1.85);
+    }
   });
 
   it("reports a lamp that hangs between the camera and the cloth", () => {
