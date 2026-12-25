@@ -738,11 +738,7 @@ export class PoolScene {
     this.pose = easePose(this.pose, wanted, dt, view.reducedMotion);
 
     this.camera.position.copy(this.pose.position);
-    this.camera.lookAt(this.pose.target);
-    this.camera.updateMatrixWorld(true);
-    this.camera.updateProjectionMatrix();
-    this.shiftIntoPlayfield(width, height);
-    this.keepCueInFreeArea(state, width, height);
+    this.fitBehindFrame(state, width, height, this.pose.target);
     this.placeBehindLamp(width, height, portrait);
     this.markBehindFrame(width, height, view);
   }
@@ -759,13 +755,109 @@ export class PoolScene {
     this.camera.far = 30;
     this.camera.up.set(0, 1, 0);
     this.camera.position.copy(this.pose.position);
-    this.camera.lookAt(this.pose.target);
+    if (this.lastTable) this.fitBehindFrame(this.lastTable, width, height, this.pose.target);
+    else {
+      this.camera.lookAt(this.pose.target);
+      this.camera.updateMatrixWorld(true);
+      this.camera.updateProjectionMatrix();
+      this.shiftIntoPlayfield(width, height);
+    }
+    this.placeBehindLamp(width, height, portrait);
+    this.canvas.dataset.camera = "behind";
+  }
+
+  /**
+   * Keep the behind seat, then pull back only when a near ball would sit under
+   * the controls or the cue ball would leave the free area. Sliding the view
+   * alone cannot show both when the cue is already against the scoreboard.
+   */
+  private fitBehindFrame(state: TableState, width: number, height: number, target: THREE.Vector3): void {
+    const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
+    const start = this.camera.position.clone();
+    for (let step = 0; step < 5; step++) {
+      this.camera.lookAt(target);
+      this.camera.updateMatrixWorld(true);
+      this.camera.updateProjectionMatrix();
+      this.shiftIntoPlayfield(width, height);
+      this.keepCueInFreeArea(state, width, height);
+      if (this.behindFrameClear(state, width, height)) return;
+      if (!cue) return;
+      if (this.camera.position.distanceTo(start) >= 0.48) break;
+      const awayX = this.camera.position.x - cue.x;
+      const awayZ = this.camera.position.z - cue.y;
+      const span = Math.hypot(awayX, awayZ);
+      if (span < 1e-4) break;
+      // Stay at the seat height. Rising pulls the camera into the lamp.
+      this.camera.position.x += (awayX / span) * 0.1;
+      this.camera.position.z += (awayZ / span) * 0.1;
+    }
+    this.camera.lookAt(target);
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();
     this.shiftIntoPlayfield(width, height);
-    if (this.lastTable) this.keepCueInFreeArea(this.lastTable, width, height);
-    this.placeBehindLamp(width, height, portrait);
-    this.canvas.dataset.camera = "behind";
+    this.keepCueInFreeArea(state, width, height);
+    this.liftBallsOffControls(state, width, height);
+  }
+
+  /** Slide the picture up until near balls clear the controls, keeping the cue centre on screen. */
+  private liftBallsOffControls(state: TableState, width: number, height: number): void {
+    const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
+    if (!cue) return;
+    const top = this.insets.top + 8;
+    const bottom = height - this.insets.bottom - 8;
+    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
+      const point = new THREE.Vector3(x, y, z).project(this.camera);
+      if (point.z < -1 || point.z > 1) return null;
+      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
+    };
+    for (let pass = 0; pass < 4; pass++) {
+      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      if (!cueScreen) return;
+      let lowest = -Infinity;
+      for (const ball of state.balls) {
+        if (ball.pocketed) continue;
+        const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+        if (!center) continue;
+        const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
+        const radius = side ? Math.min(72, Math.max(8, Math.hypot(side.x - center.x, side.y - center.y))) : 18;
+        if (center.x + radius < 0 || center.x - radius > width) continue;
+        lowest = Math.max(lowest, center.y + radius + 4);
+      }
+      if (lowest <= bottom) return;
+      const room = cueScreen.y - top;
+      const shiftY = Math.min(lowest - bottom, Math.max(0, room), 90);
+      if (shiftY < 1) return;
+      this.viewOffsetY += shiftY;
+      this.applyViewOffset(width, height);
+    }
+  }
+
+  private behindFrameClear(state: TableState, width: number, height: number): boolean {
+    const top = this.insets.top + 8;
+    const bottom = height - this.insets.bottom - 8;
+    const left = this.insets.left + 8;
+    const right = width - this.insets.right - 8;
+    const screenOf = (x: number, y: number, z: number): { x: number; y: number } | null => {
+      const point = new THREE.Vector3(x, y, z).project(this.camera);
+      if (point.z < -1 || point.z > 1) return null;
+      return { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height };
+    };
+    const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
+    if (cue) {
+      const cueScreen = screenOf(cue.x, BALL_RADIUS, cue.y);
+      if (!cueScreen) return false;
+      if (cueScreen.x < left || cueScreen.x > right || cueScreen.y < top || cueScreen.y > bottom) return false;
+    }
+    for (const ball of state.balls) {
+      if (ball.pocketed) continue;
+      const center = screenOf(ball.x, BALL_RADIUS, ball.y);
+      if (!center) continue;
+      const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
+      const radius = side ? Math.min(72, Math.max(8, Math.hypot(side.x - center.x, side.y - center.y))) : 18;
+      if (center.x + radius < 0 || center.x - radius > width) continue;
+      if (center.y + radius + 4 > bottom) return false;
+    }
+    return true;
   }
 
   private markBehindFrame(width: number, height: number, view: ViewState): void {
@@ -819,7 +911,12 @@ export class PoolScene {
       shade.right > table.left &&
       shade.top < table.bottom + 4 &&
       shade.bottom > table.top - 4;
-    if (!clear || overlapsTable) {
+    const lampDistance = Math.hypot(
+      this.camera.position.x - lamp.x,
+      this.camera.position.y - lamp.y,
+      this.camera.position.z - lamp.z,
+    );
+    if (!clear || overlapsTable || lampDistance < 0.55) {
       this.lampFixture.visible = false;
       this.canvas.dataset.lampClear = "true";
       return;
@@ -890,9 +987,10 @@ export class PoolScene {
           if (ball.pocketed) continue;
           const center = screenOf(ball.x, BALL_RADIUS, ball.y);
           if (!center) continue;
-          if (center.x < -48 || center.x > width + 48) continue;
           const side = screenOf(ball.x + BALL_RADIUS, BALL_RADIUS, ball.y);
-          const radius = side ? Math.min(64, Math.max(10, Math.hypot(side.x - center.x, side.y - center.y))) : pad;
+          const radius = side ? Math.min(72, Math.max(10, Math.hypot(side.x - center.x, side.y - center.y))) : pad;
+          // A near ball can sit under the controls even when its centre is past the screen edge.
+          if (center.x + radius < 0 || center.x - radius > width) continue;
           lowest = Math.max(lowest, center.y + radius + 6);
         }
         if (lowest <= bottom) return;
