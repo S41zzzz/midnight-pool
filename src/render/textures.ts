@@ -33,11 +33,11 @@ export function makeClothTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#116b40";
+  ctx.fillStyle = "#062e1a";
   ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 2200; i++) {
-    const lift = 28 + ((i * 17) % 26);
-    ctx.fillStyle = `rgba(${lift}, ${110 + (i % 30)}, ${72}, 0.18)`;
+    const lift = 12 + ((i * 17) % 14);
+    ctx.fillStyle = `rgba(${lift}, ${54 + (i % 14)}, ${32}, 0.16)`;
     ctx.fillRect((i * 47) % 256, (i * 91) % 256, 2, 1);
   }
   const texture = canvasTexture(canvas);

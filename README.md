@@ -2,7 +2,7 @@
 
 A realistic 3D 8-ball game that runs in the browser. One table, one warm lamp, and a physics model written for this project rather than taken from an engine.
 
-![Break with the physics view on](docs/break.gif)
+![Break from the head string](docs/break.gif)
 
 ![The table before the break](docs/table.jpg)
 
@@ -125,7 +125,7 @@ Textures, ball numbers, and sounds are generated in code. There are no network a
 - Cushion contact is treated as happening at ball-centre height. Sidespin changes the rebound; follow and draw into a rail are only approximate.
 - A free ball with english does not curve. The curve shows up when the ball meets a rail.
 - Pocket mouths and jaws are simplified circles and gaps, not the exact rubber profile of a tournament table.
-- Ball numbers are drawn as camera-facing labels so they stay readable from the elevated camera. The ball itself still rolls.
+- Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again.
 - The physics view predicts with the same stepper, sampled along the path. It is a guide for the shot you are lining up, not a second rules engine.
 - On a slow frame the game catches up in fixed steps, capped so a background tab does not jump minutes ahead.
 
@@ -143,6 +143,7 @@ Small additions that fit in a day each:
 - A replay of the last shot, stored as the shot inputs plus the starting state.
 - A simple computer opponent that aims at the easiest legal pot.
 - Alternate cloth colours, kept as a visual option rather than a physics change.
+- Trick shots: a few preset layouts, such as a straight pot, a bank, and a combination, with a retry of the same setup.
 
 ## Licence
 

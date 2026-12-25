@@ -65,15 +65,17 @@ export class PoolScene {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.03;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === "high" ? 2 : 1.25));
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 30);
-    this.scene.background = new THREE.Color("#100c0a");
+    this.scene.background = new THREE.Color("#100c09");
     this.scene.environment = makeEnvironment(this.renderer);
-    this.scene.fog = new THREE.Fog("#100c0a", 7.5, 16);
+    // Keep the fitted table in front of the fog. Portrait sits about 6.6 m
+    // back, so a nearer fog start muddies the cloth on a phone held upright.
+    this.scene.fog = new THREE.Fog("#1a130f", 8.4, 14.2);
 
     this.lampLight = this.buildRoom();
     this.buildTable();
@@ -122,14 +124,14 @@ export class PoolScene {
   private buildRoom(): THREE.SpotLight {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(18, 18),
-      new THREE.MeshStandardMaterial({ color: "#1a120e", roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: "#2a1c12", roughness: 0.92 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.78;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: "#1c1410", roughness: 0.94 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: "#3a281c", roughness: 0.96 });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), wallMat);
     back.position.set(0, 1.6, -5.2);
     this.scene.add(back);
@@ -142,10 +144,13 @@ export class PoolScene {
     right.rotation.y = -Math.PI / 2;
     this.scene.add(right);
 
-    const hemi = new THREE.HemisphereLight("#7a624c", "#100c0a", 0.4);
+    const hemi = new THREE.HemisphereLight("#6a5340", "#0c0a08", 0.22);
     this.scene.add(hemi);
 
-    const lamp = new THREE.SpotLight("#ffd2a0", 30, 9, 0.95, 0.48, 2);
+    // Warm cone over the bed. The middle stays readable, the cloth falls
+    // off toward the cushions, and the rails still catch enough light to
+    // read as the same walnut.
+    const lamp = new THREE.SpotLight("#ffc48a", 54, 8.5, 0.7, 0.66, 2);
     lamp.position.set(0, 2.45, 0);
     lamp.target.position.set(0, 0, 0);
     lamp.castShadow = true;
@@ -158,8 +163,8 @@ export class PoolScene {
     this.scene.add(lamp);
     this.scene.add(lamp.target);
 
-    const fill = new THREE.PointLight("#c4b09a", 1.1, 9);
-    fill.position.set(-1.8, 1.6, 1.4);
+    const fill = new THREE.PointLight("#d2b496", 0.58, 8);
+    fill.position.set(-1.15, 1.55, 1.15);
     this.scene.add(fill);
 
     const shade = new THREE.Mesh(
@@ -199,7 +204,7 @@ export class PoolScene {
       new THREE.MeshStandardMaterial({
         map: makeClothTexture(),
         color: "#ffffff",
-        roughness: 0.88,
+        roughness: 0.94,
         metalness: 0,
       }),
     );
@@ -207,13 +212,15 @@ export class PoolScene {
     cloth.receiveShadow = true;
     this.scene.add(cloth);
 
-    const wood = new THREE.MeshPhysicalMaterial({
+    // The portrait camera looks down the head rail. A bright clearcoat on that
+    // top face turns the near rail into a pale band, so the rails stay a duller
+    // polish than the balls.
+    const wood = new THREE.MeshStandardMaterial({
       map: makeWoodTexture(),
-      color: "#ffffff",
-      roughness: 0.34,
-      metalness: 0.04,
-      clearcoat: 0.62,
-      clearcoatRoughness: 0.22,
+      color: "#e4d0bc",
+      roughness: 0.54,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
     });
     const cushion = new THREE.MeshStandardMaterial({
       color: "#0e3d2c",

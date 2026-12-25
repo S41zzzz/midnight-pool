@@ -60,6 +60,17 @@ describe("table framing", () => {
     }
   }
 
+  it("keeps the same camera when only the last ball is left", () => {
+    const viewport = { width: 390, height: 844 };
+    const insets = { top: 168, right: 8, bottom: 176, left: 8 };
+    const open = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
+    const last = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
+    fitTableCamera(open, viewport, insets, false);
+    fitTableCamera(last, viewport, insets, true);
+    expect(open.position.distanceTo(last.position)).toBeLessThan(1e-6);
+    expect(open.quaternion.angleTo(last.quaternion)).toBeLessThan(1e-6);
+  });
+
   it("reports a lamp that hangs between the camera and the cloth", () => {
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
     fitTableCamera(

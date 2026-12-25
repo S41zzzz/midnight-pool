@@ -163,7 +163,7 @@ export function fitTableCamera(
   camera: THREE.PerspectiveCamera,
   viewport: ViewportSize,
   insets: PlayfieldInsets,
-  finalBall: boolean,
+  _finalBall: boolean,
 ): FrameResult {
   const portrait = viewport.height > viewport.width;
   const free = freeRect(viewport, insets);
@@ -172,7 +172,9 @@ export function fitTableCamera(
   camera.near = 0.05;
   camera.far = 30;
 
-  const elevation = finalBall ? 0.98 : portrait ? 0.9 : 0.78;
+  // Keep the same camera on the last ball. Raising it mid-shot hid the lamp,
+  // jumped the table, and turned the near rail into a white specular band.
+  const elevation = portrait ? 0.9 : 0.78;
   const target = new THREE.Vector3(0, 0.02, 0);
 
   let low = 1.2;
