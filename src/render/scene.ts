@@ -15,6 +15,7 @@ import {
   type PlayfieldInsets,
 } from "./framing";
 import { desiredBehindPose, easePose, type CameraPose } from "./broadcast";
+import { BarRoom } from "./bar";
 import { PixelPass, snapCameraToPixels } from "./pixel";
 import { makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
 
@@ -92,6 +93,7 @@ export class PoolScene {
   private readonly overlay = new THREE.Scene();
   private readonly overlayPaths = new THREE.Group();
   private readonly pixels = new PixelPass();
+  private readonly bar = new BarRoom();
   private readonly ghost: THREE.Mesh;
   private readonly canvas: HTMLCanvasElement;
   private readonly quality: "high" | "low";
@@ -126,6 +128,7 @@ export class PoolScene {
     this.scene.fog = new THREE.Fog("#1a130f", 8.4, 14.2);
 
     this.lampLight = this.buildRoom();
+    this.scene.add(this.bar.group);
     this.buildTable();
     this.buildBalls();
     this.buildCue();
@@ -217,8 +220,8 @@ export class PoolScene {
     const shade = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.09, 0.08, 24, 1, true),
       new THREE.MeshStandardMaterial({
-        color: "#3a2418",
-        emissive: "#8a4e22",
+        color: "#1f6a38",
+        emissive: "#1f8a45",
         emissiveIntensity: 0.55,
         roughness: 0.48,
         side: THREE.DoubleSide,
@@ -540,6 +543,7 @@ export class PoolScene {
     this.ghost.visible = view.ghost !== null;
     if (view.ghost) this.ghost.position.set(view.ghost.x, BALL_RADIUS, view.ghost.y);
 
+    this.bar.update(dt, view.cameraMode, view.reducedMotion);
     this.drawPaths(view.paths);
     const pixels = this.pixels.pixelSize;
     snapCameraToPixels(this.camera, pixels.width, pixels.height);
