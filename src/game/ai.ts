@@ -231,13 +231,18 @@ function* refineWithPhysics(
   match: MatchState,
   candidates: Candidate[],
   limit: number,
-): Generator<void, Candidate | null> {
+): Generator<Candidate | null, Candidate | null> {
   let best: Candidate | null = null;
   let bestScore = -Infinity;
   const shortlist = candidates.slice(0, Math.min(limit, 3));
   for (const candidate of shortlist) {
     const base = simulateShot(table, candidate.shot);
-    yield;
+    const baseScore = scoreResult(table, match, candidate, base);
+    if (baseScore > bestScore) {
+      bestScore = baseScore;
+      best = { ...candidate, shot: candidate.shot, score: baseScore };
+    }
+    yield best;
     const trials: Shot[] = [candidate.shot];
     const potted = (result: ReturnType<typeof simulateShot>) =>
       result.pocketed.includes(candidate.targetId) &&
@@ -263,12 +268,12 @@ function* refineWithPhysics(
     }
     for (const shot of trials) {
       const result = shot === candidate.shot ? base : simulateShot(table, shot);
-      if (shot !== candidate.shot) yield;
       const score = scoreResult(table, match, candidate, result);
       if (score > bestScore) {
         bestScore = score;
         best = { ...candidate, shot, score };
       }
+      if (shot !== candidate.shot) yield best;
       if (potted(result)) break;
     }
     if (best && best.score > 150) break;
@@ -282,7 +287,16 @@ function groupOfSafe(id: number): string {
   return "eight";
 }
 
-function* safetyShot(table: TableState, match: MatchState): Generator<void, PlannedShot> {
+function plannedFromCandidate(candidate: Candidate): PlannedShot {
+  return {
+    shot: candidate.shot,
+    kind: "pot",
+    targetId: candidate.targetId,
+    pocketId: candidate.pocketId,
+  };
+}
+
+function* safetyShot(table: TableState, match: MatchState): Generator<PlannedShot, PlannedShot> {
   const cue = cueBall(table);
   const targets = legalTargets(match, table.balls)
     .map((id) => ballById(table, id))
@@ -292,20 +306,32 @@ function* safetyShot(table: TableState, match: MatchState): Generator<void, Plan
   );
   targets.splice(4);
   const legal = new Set(legalTargets(match, table.balls));
+  let best: PlannedShot | null = null;
   for (const object of targets) {
     const angle = Math.atan2(object.y - cue.y, object.x - cue.x);
     for (const speed of [1.8, 2.4, 3.1]) {
       const shot: Shot = { angle, speed, tipX: 0, tipY: -0.05 };
       const result = simulateShot(table, shot);
-      yield;
+      const attempt: PlannedShot = { shot, kind: "escape", targetId: object.id, pocketId: null };
       if (
         result.firstContactId !== null &&
         legal.has(result.firstContactId) &&
         !result.cueScratched &&
         (result.railAfterContact || result.pocketed.some((id) => id !== 0))
       ) {
-        return { shot, kind: "safety", targetId: object.id, pocketId: null };
+        const chosen: PlannedShot = { shot, kind: "safety", targetId: object.id, pocketId: null };
+        yield chosen;
+        return chosen;
       }
+      if (
+        !best &&
+        result.firstContactId !== null &&
+        legal.has(result.firstContactId) &&
+        !result.cueScratched
+      ) {
+        best = attempt;
+      }
+      yield best ?? attempt;
     }
   }
   for (const object of targets) {
@@ -316,10 +342,12 @@ function* safetyShot(table: TableState, match: MatchState): Generator<void, Plan
       tipY: 0,
     };
     const result = simulateShot(table, shot);
-    yield;
+    const attempt: PlannedShot = { shot, kind: "escape", targetId: object.id, pocketId: null };
     if (result.firstContactId !== null && legal.has(result.firstContactId) && !result.cueScratched) {
-      return { shot, kind: "escape", targetId: object.id, pocketId: null };
+      yield attempt;
+      return attempt;
     }
+    yield best ?? attempt;
   }
   const fallback = targets[0] ?? living(table).find((ball) => ball.id !== 0);
   return {
@@ -371,22 +399,33 @@ function applyError(shot: Shot, level: AiLevel, difficulty: number, rng: () => n
 }
 
 /**
- * Choose a shot, yielding after each physics trial so the table can keep
- * drawing. Reads the table and never writes ball state.
+ * Choose a shot, yielding the best shot found so far after each physics trial
+ * so the table can keep drawing. Reads the table and never writes ball state.
  */
 export function* planShotSteps(
   table: TableState,
   match: MatchState,
   level: AiLevel,
   rng: () => number,
-): Generator<void, PlannedShot> {
+): Generator<PlannedShot | null, PlannedShot> {
   if (match.breakShot) return breakShot(table, rng);
 
   const candidates = enumeratePots(table, match);
-  const refined = yield* refineWithPhysics(table, match, candidates, LEVEL[level].search);
+  let bestSoFar: PlannedShot | null = candidates[0] ? plannedFromCandidate(candidates[0]) : null;
+  if (bestSoFar) yield bestSoFar;
+
+  const search = refineWithPhysics(table, match, candidates, LEVEL[level].search);
+  let refinedStep = search.next();
+  while (!refinedStep.done) {
+    if (refinedStep.value) bestSoFar = plannedFromCandidate(refinedStep.value);
+    yield bestSoFar;
+    refinedStep = search.next();
+  }
+  const refined = refinedStep.value;
   if (refined) {
+    bestSoFar = plannedFromCandidate(refined);
     const check = simulateShot(table, refined.shot);
-    yield;
+    yield bestSoFar;
     const pots =
       check.pocketed.includes(refined.targetId) &&
       !check.cueScratched &&
@@ -402,11 +441,48 @@ export function* planShotSteps(
       };
     }
   }
-  const safety = yield* safetyShot(table, match);
-  const difficulty = safety.kind === "safety" ? 0.7 : 1.1;
+  const safety = safetyShot(table, match);
+  let safetyStep = safety.next();
+  while (!safetyStep.done) {
+    bestSoFar = safetyStep.value;
+    yield bestSoFar;
+    safetyStep = safety.next();
+  }
+  const chosen = safetyStep.value;
+  const difficulty = chosen.kind === "safety" ? 0.7 : 1.1;
   return {
-    ...safety,
-    shot: applyError(safety.shot, level, difficulty, rng),
+    ...chosen,
+    shot: applyError(chosen.shot, level, difficulty, rng),
+  };
+}
+
+/** Shot to take when planning is cut off: the best one found, otherwise a fallback. */
+export function shotWhenTimeRunsOut(
+  finished: PlannedShot | null | undefined,
+  bestSoFar: PlannedShot | null,
+  fallback: PlannedShot,
+): PlannedShot {
+  return finished ?? bestSoFar ?? fallback;
+}
+
+/** A legal contact shot used when planning runs out of time. */
+export function fallbackShot(table: TableState, match: MatchState): PlannedShot {
+  const cue = cueBall(table);
+  const targets = legalTargets(match, table.balls)
+    .map((id) => ballById(table, id))
+    .filter((ball): ball is Ball => Boolean(ball && !ball.pocketed));
+  targets.sort((a, b) => Math.hypot(a.x - cue.x, a.y - cue.y) - Math.hypot(b.x - cue.x, b.y - cue.y));
+  const object = targets[0] ?? living(table).find((ball) => ball.id !== 0);
+  return {
+    shot: {
+      angle: object ? Math.atan2(object.y - cue.y, object.x - cue.x) : 0,
+      speed: 2.4,
+      tipX: 0,
+      tipY: 0,
+    },
+    kind: "escape",
+    targetId: object?.id ?? null,
+    pocketId: null,
   };
 }
 

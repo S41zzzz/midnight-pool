@@ -1,6 +1,22 @@
 import "./style.css";
 import { TableSounds } from "./audio/sounds";
-import { choosePlacement, planShotSteps, type PlannedShot } from "./game/ai";
+import {
+  choosePlacement,
+  fallbackShot,
+  planShotSteps,
+  shotWhenTimeRunsOut,
+  type PlannedShot,
+} from "./game/ai";
+import {
+  COMPUTER_LINE_MS,
+  advanceComputerTurn,
+  computerTurnExpired,
+  finishPlacement,
+  idleComputerTurn,
+  startComputerTurn,
+  storePlan,
+  type ComputerTurn,
+} from "./game/computerTurn";
 import { createRng } from "./game/rng";
 import {
   canPlaceCue,
@@ -148,12 +164,12 @@ function startGame(): void {
   let cuePull = 0;
   let lastAnnouncement = "";
 
-  type CpuPhase = "idle" | "think" | "place" | "line" | "practice" | "strike";
-  let cpuPhase: CpuPhase = "idle";
-  let cpuUntil = 0;
-  let cpuPlan: PlannedShot | null = null;
+  let cpuTurn: ComputerTurn = idleComputerTurn();
   let cpuFromAngle = 0;
-  let cpuSteps: Generator<void, PlannedShot> | null = null;
+  let cpuSteps: Generator<PlannedShot | null, PlannedShot> | null = null;
+  let cpuBest: PlannedShot | null = null;
+  let shotStartedAt = 0;
+  const cpuBusy = () => cpuTurn.phase !== "idle";
 
   const humanTurn = () => match.mode === "solo" || match.current === 0;
 
@@ -181,7 +197,7 @@ function startGame(): void {
 
   const refreshControls = () => {
     const moving = shotActive || anyBallMoving(table.balls);
-    const locked = !humanTurn() || cpuPhase !== "idle" || match.status !== "playing";
+    const locked = !humanTurn() || cpuBusy() || match.status !== "playing";
     const canShoot = !locked && !moving && match.ballInHand === "none" && !placing;
     shootNode.disabled = !canShoot;
     powerNode.disabled = locked;
@@ -244,7 +260,7 @@ function startGame(): void {
   };
 
   const setTipFromPointer = (event: PointerEvent) => {
-    if (!humanTurn() || cpuPhase !== "idle") return;
+    if (!humanTurn() || cpuBusy()) return;
     const rect = spinNode.getBoundingClientRect();
     const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
@@ -343,6 +359,7 @@ function startGame(): void {
     shotBalls = table.balls.map((ball) => ({ ...ball }));
     applyStrike(cueBall(table), shot);
     shotActive = true;
+    shotStartedAt = performance.now();
     trace = emptyTrace();
     paths = [];
     cuePull = 0;
@@ -406,9 +423,9 @@ function startGame(): void {
     ghost = null;
     trace = emptyTrace();
     predictionDirty = true;
-    cpuPhase = "idle";
-    cpuPlan = null;
+    cpuTurn = idleComputerTurn();
     cpuSteps = null;
+    cpuBest = null;
     cuePull = 0;
     scene.resetOrientations();
     drawSpinPad();
@@ -418,15 +435,14 @@ function startGame(): void {
 
   const maybeStartComputer = () => {
     if (match.mode !== "computer" || match.status !== "playing" || match.current !== 1) return;
-    if (shotActive || cpuPhase !== "idle") return;
-    cpuPhase = match.ballInHand !== "none" ? "place" : "think";
-    cpuUntil = performance.now() + 420;
+    if (shotActive || cpuBusy()) return;
+    cpuTurn = startComputerTurn(performance.now(), match.ballInHand !== "none");
     cpuSteps = null;
-    cpuPlan = null;
+    cpuBest = null;
     match = {
       ...match,
-      message: "Computer is looking at the table.",
-      announcement: "Computer's turn. Computer is looking at the table.",
+      message: "Computer is thinking.",
+      announcement: "Computer's turn. Computer is thinking.",
     };
     refreshControls();
   };
@@ -447,68 +463,99 @@ function startGame(): void {
     ghost = null;
   };
 
+  const ensureComputerPlan = () => {
+    if (cpuTurn.plan) return;
+    cpuTurn = storePlan(
+      cpuTurn,
+      shotWhenTimeRunsOut(null, cpuBest, fallbackShot(table, match)),
+    );
+    cpuSteps = null;
+  };
+
+  const notePlanProgress = (plan: PlannedShot | null | undefined) => {
+    if (plan) cpuBest = plan;
+  };
+
   const tickComputer = (now: number) => {
-    if (cpuPhase === "idle" || shotActive) return;
-    if (cpuPhase === "think" || cpuPhase === "place") {
-      if (cpuPhase === "place" || match.ballInHand !== "none") {
-        if (now < cpuUntil) return;
-        applyComputerPlacement();
-        cpuPhase = "think";
-      }
+    if (!cpuBusy() || shotActive) return;
+
+    if (cpuTurn.phase === "place") {
+      if (now < cpuTurn.thinkUntil && !computerTurnExpired(cpuTurn, now)) return;
+      applyComputerPlacement();
+      cpuTurn = finishPlacement(cpuTurn, now);
+    }
+
+    if ((cpuTurn.phase === "think" || cpuTurn.phase === "place") && !cpuTurn.plan) {
       if (!cpuSteps) cpuSteps = planShotSteps(table, match, level, rng);
       const sliceUntil = performance.now() + 7;
-      let step = cpuSteps.next();
-      while (!step.done && performance.now() < sliceUntil) step = cpuSteps.next();
-      if (!step.done || now < cpuUntil) return;
-      cpuPlan = step.value;
-      cpuSteps = null;
-      cpuFromAngle = aimAngle;
-      cpuPhase = "line";
-      cpuUntil = now + 480;
-      match = {
-        ...match,
-        message: "Computer is lining up the shot.",
-        announcement: "Computer is lining up the shot.",
-      };
-      refreshControls();
-      return;
+      try {
+        let step = cpuSteps.next();
+        notePlanProgress(step.value);
+        while (!step.done && performance.now() < sliceUntil) {
+          step = cpuSteps.next();
+          notePlanProgress(step.value);
+        }
+        if (step.done) {
+          // Keep the plan even when it arrives before the think pause ends.
+          cpuTurn = storePlan(
+            cpuTurn,
+            shotWhenTimeRunsOut(step.value, cpuBest, fallbackShot(table, match)),
+          );
+          cpuSteps = null;
+        }
+      } catch {
+        cpuSteps = null;
+        ensureComputerPlan();
+      }
     }
-    if (cpuPhase === "line" && cpuPlan) {
-      const t = Math.min(1, 1 - (cpuUntil - now) / 480);
-      aimAngle = cpuFromAngle + shortestAngle(cpuPlan.shot.angle - cpuFromAngle) * ease(t);
-      tipX = cpuPlan.shot.tipX * ease(t);
-      tipY = cpuPlan.shot.tipY * ease(t);
-      powerNode.value = String(Math.round((cpuPlan.shot.speed / MAX_CUE_SPEED) * 100));
+
+    if (computerTurnExpired(cpuTurn, now)) ensureComputerPlan();
+    if (cpuTurn.phase === "line" && !cpuTurn.plan) ensureComputerPlan();
+
+    const before = cpuTurn.phase;
+    cpuTurn = advanceComputerTurn(cpuTurn, now);
+
+    if (cpuTurn.phase === "line" && cpuTurn.plan) {
+      if (before !== "line") {
+        cpuFromAngle = aimAngle;
+        match = {
+          ...match,
+          message: "Computer is lining up the shot.",
+          announcement: "Computer is lining up the shot.",
+        };
+        refreshControls();
+      }
+      const t = Math.min(1, 1 - (cpuTurn.lineUntil - now) / COMPUTER_LINE_MS);
+      aimAngle = cpuFromAngle + shortestAngle(cpuTurn.plan.shot.angle - cpuFromAngle) * ease(t);
+      tipX = cpuTurn.plan.shot.tipX * ease(t);
+      tipY = cpuTurn.plan.shot.tipY * ease(t);
+      powerNode.value = String(Math.round((cpuTurn.plan.shot.speed / MAX_CUE_SPEED) * 100));
       drawSpinPad();
       predictionDirty = true;
-      if (now < cpuUntil) return;
-      aimAngle = cpuPlan.shot.angle;
-      cpuPhase = "practice";
-      cpuUntil = now;
-      match = {
-        ...match,
-        message: "Computer takes a practice stroke.",
-        announcement: "Computer takes a practice stroke.",
-      };
-      refreshControls();
-      return;
     }
-    if (cpuPhase === "practice") {
-      const cycle = 280;
-      if (cpuUntil === 0) cpuUntil = now;
-      const elapsed = now - cpuUntil;
-      const stroke = Math.floor(elapsed / cycle);
+
+    if (cpuTurn.phase === "practice" && cpuTurn.plan) {
+      if (before !== "practice") {
+        match = {
+          ...match,
+          message: "Computer takes a practice stroke.",
+          announcement: "Computer takes a practice stroke.",
+        };
+        refreshControls();
+      }
+      const cycle = 240;
+      const elapsed = Math.max(0, now - cpuTurn.practiceAt);
       const local = (elapsed % cycle) / cycle;
       cuePull = local < 0.5 ? local * 2 : (1 - local) * 2;
-      if (stroke < 2) return;
-      cuePull = 0;
-      cpuPhase = "strike";
-      return;
     }
-    if (cpuPhase === "strike" && cpuPlan) {
-      const shot = cpuPlan.shot;
-      cpuPlan = null;
-      cpuPhase = "idle";
+
+    if (cpuTurn.phase === "strike") {
+      ensureComputerPlan();
+      const shot = cpuTurn.plan?.shot ?? fallbackShot(table, match).shot;
+      cpuTurn = idleComputerTurn();
+      cpuSteps = null;
+      cpuBest = null;
+      cuePull = 0;
       match = {
         ...match,
         message: "Balls are moving.",
@@ -519,7 +566,7 @@ function startGame(): void {
   };
 
   const aimAt = (clientX: number, clientY: number) => {
-    if (!humanTurn() || cpuPhase !== "idle") return;
+    if (!humanTurn() || cpuBusy()) return;
     const point = scene.clothPoint(clientX, clientY);
     if (!point) return;
     if (placing) {
@@ -600,7 +647,7 @@ function startGame(): void {
     setTipFromPointer(event);
   });
   spinNode.addEventListener("keydown", (event) => {
-    if (!humanTurn() || cpuPhase !== "idle") return;
+    if (!humanTurn() || cpuBusy()) return;
     const step = 0.05;
     if (event.key === "ArrowLeft") tipX -= step;
     else if (event.key === "ArrowRight") tipX += step;
@@ -668,7 +715,7 @@ function startGame(): void {
 
   window.addEventListener("keydown", (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLCanvasElement || event.target instanceof HTMLSelectElement) return;
-    if (!humanTurn() || cpuPhase !== "idle") {
+    if (!humanTurn() || cpuBusy()) {
       if (event.key === "p" || event.key === "P") physicsNode.click();
       else if (event.key === "m" || event.key === "M") muteNode.click();
       else return;
@@ -735,9 +782,9 @@ function startGame(): void {
     const api = {
       forceResult(winner: 0 | 1) {
         shotActive = false;
-        cpuPhase = "idle";
-        cpuPlan = null;
+        cpuTurn = idleComputerTurn();
         cpuSteps = null;
+        cpuBest = null;
         match = {
           ...match,
           status: winner === 0 ? "won" : "lost",
@@ -786,7 +833,7 @@ function startGame(): void {
   const frame = (now: number) => {
     const rawDt = Math.min(0.25, (now - lastTime) / 1000);
     lastTime = now;
-    tickComputer(now);
+    tickComputer(performance.now());
     const finalBall = objectBallsLeft() <= 1 && shotActive;
     const timeScale = finalBall && !reducedMotion ? 0.38 : 1;
     accumulator += rawDt * timeScale;
@@ -807,10 +854,20 @@ function startGame(): void {
     if (!shotActive) accumulator = 0;
 
     if (shotActive && !anyBallMoving(table.balls)) finishShot();
+    else if (shotActive && performance.now() - shotStartedAt > 20000) {
+      for (const ball of table.balls) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.wx = 0;
+        ball.wy = 0;
+        ball.wz = 0;
+      }
+      finishShot();
+    }
 
     updatePrediction();
     syncPlayfield();
-    const showCue = !shotActive && match.status === "playing" && !placing && (humanTurn() || cpuPhase === "line" || cpuPhase === "practice" || cpuPhase === "strike");
+    const showCue = !shotActive && match.status === "playing" && !placing && (humanTurn() || cpuTurn.phase === "line" || cpuTurn.phase === "practice" || cpuTurn.phase === "strike");
     scene.sync(
       table,
       {
@@ -831,6 +888,13 @@ function startGame(): void {
     );
     requestAnimationFrame(frame);
   };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    // A background tab pauses animation frames. Catch the computer up on return.
+    lastTime = performance.now();
+    tickComputer(lastTime);
+  });
 
   requestAnimationFrame(frame);
 }

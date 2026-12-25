@@ -61,7 +61,7 @@ for (const size of sizes) {
     await expect(page.getByTestId("shoot")).toBeDisabled();
     await expect
       .poll(async () => page.getByTestId("status").innerText(), { timeout: 40_000 })
-      .toMatch(/lining up|practice stroke|placed the cue ball|looking at the table/);
+      .toMatch(/thinking|lining up|practice stroke|placed the cue ball|looking at the table/);
     await expect
       .poll(async () => {
         const turn = await page.getByTestId("turn-label").innerText();
@@ -163,6 +163,39 @@ for (const size of sizes) {
     await page.getByTestId("shoot").click();
     await expect(page.getByTestId("status")).toContainText("Balls are moving");
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
+  });
+}
+
+for (const size of sizes) {
+  test(`computer shoots within six seconds on ${size.name}`, async ({ page }) => {
+    test.setTimeout(45_000);
+    await openGame(page, size.width, size.height);
+    await page.getByTestId("shoot").click();
+    await expect
+      .poll(async () => {
+        const turn = await page.getByTestId("turn-label").innerText();
+        const status = await page.getByTestId("status").innerText();
+        if (/Balls are moving/.test(status)) return "moving";
+        if (turn.includes("Computer") || turn.includes("Rack over")) return "ready";
+        if (await page.getByTestId("shoot").isEnabled()) {
+          await page.getByTestId("shoot").click();
+          return "moving";
+        }
+        return status;
+      }, { timeout: 25_000 })
+      .toBe("ready");
+
+    if ((await page.getByTestId("turn-label").innerText()).includes("Rack over")) return;
+
+    const started = Date.now();
+    await expect(page.getByTestId("status")).toContainText(/thinking|lining up|Balls are moving|placed/i);
+    await expect
+      .poll(async () => page.getByTestId("status").innerText(), { timeout: 7_000 })
+      .toMatch(/lining up|practice stroke|Balls are moving/);
+    await expect
+      .poll(async () => page.getByTestId("status").innerText(), { timeout: 7_000 })
+      .toMatch(/Balls are moving/);
+    expect(Date.now() - started).toBeLessThan(6500);
   });
 }
 
