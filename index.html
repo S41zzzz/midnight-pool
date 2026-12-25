@@ -40,15 +40,12 @@
         </div>
       </header>
 
-      <p id="status" class="status" role="status" data-testid="status">
-        Break from the head string. Drag to aim, then shoot.
-      </p>
-
-      <aside id="physics-panel" class="physics-panel" hidden data-testid="physics-panel">
-        <h2>Physics view</h2>
-        <p>Predicted paths, speed, and spin for the shot you are lining up.</p>
-        <ul id="physics-readout"></ul>
-      </aside>
+      <div class="status-stack" id="status-stack">
+        <p id="status" class="status" role="status" data-testid="status">
+          Break from the head string. Drag to aim, then shoot.
+        </p>
+        <p id="physics-panel" class="physics-hud" hidden data-testid="physics-panel"></p>
+      </div>
 
       <section id="rules-panel" class="rules-panel" hidden>
         <h2>Solo 8-ball</h2>

@@ -26,6 +26,7 @@ import {
   absorbEvents,
   emptyTrace,
   predictPaths,
+  simulateUntilRest,
   stepFixed,
   type ShotTrace,
 } from "./physics";
@@ -41,7 +42,9 @@ const rulesClose = document.querySelector<HTMLButtonElement>("#rules-close");
 const rulesPanel = document.querySelector<HTMLElement>("#rules-panel");
 const restartBtn = document.querySelector<HTMLButtonElement>("#restart");
 const physicsPanel = document.querySelector<HTMLElement>("#physics-panel");
-const physicsReadout = document.querySelector<HTMLUListElement>("#physics-readout");
+const statusStack = document.querySelector<HTMLElement>("#status-stack");
+const topbar = document.querySelector<HTMLElement>(".topbar");
+const controls = document.querySelector<HTMLElement>(".controls");
 const spinPad = document.querySelector<HTMLCanvasElement>("#spin-pad");
 const spinReadout = document.querySelector<HTMLParagraphElement>("#spin-readout");
 const canvas = document.querySelector<HTMLCanvasElement>("#table");
@@ -63,7 +66,9 @@ const rulesCloseNode = required(rulesClose, "rules close");
 const rulesPanelNode = required(rulesPanel, "rules panel");
 const restartNode = required(restartBtn, "restart");
 const physicsPanelNode = required(physicsPanel, "physics panel");
-const readoutNode = required(physicsReadout, "physics readout");
+const statusStackNode = required(statusStack, "status stack");
+const topbarNode = required(topbar, "top bar");
+const controlsNode = required(controls, "controls");
 const spinNode = required(spinPad, "spin pad");
 const spinText = required(spinReadout, "spin readout");
 const canvasNode = required(canvas, "canvas");
@@ -179,37 +184,82 @@ function startGame(): void {
     drawSpinPad();
   };
 
+  const pathTravel = (points: { x: number; y: number }[]) => {
+    let travel = 0;
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1];
+      const next = points[i];
+      if (!prev || !next) continue;
+      travel += Math.hypot(next.x - prev.x, next.y - prev.y);
+    }
+    return travel;
+  };
+
+  const writeReadout = (lines: string[]) => {
+    physicsPanelNode.textContent = lines.join("  ·  ");
+  };
+
   const updatePrediction = () => {
-    if (!physicsOn || shotActive || match.ballInHand !== "none") {
+    if (!physicsOn) {
       paths = [];
-      readoutNode.replaceChildren();
+      physicsPanelNode.textContent = "";
+      return;
+    }
+    if (shotActive) {
+      const moving = table.balls
+        .filter((ball) => !ball.pocketed && speedOf(ball) >= 0.02)
+        .sort((a, b) => speedOf(b) - speedOf(a))
+        .slice(0, 4);
+      const lines = moving.map(
+        (ball) => `${ballName(ball.id)} ${speedOf(ball).toFixed(2)} m/s, ${spinLabel(ball.wx, ball.wy, ball.wz)}`,
+      );
+      writeReadout(lines.length > 0 ? lines : ["Balls at rest"]);
+      return;
+    }
+    if (match.ballInHand !== "none") {
+      paths = [];
+      writeReadout(["Place the cue ball to preview the shot"]);
       return;
     }
     if (!predictionDirty) return;
     predictionDirty = false;
     const copy = cloneState(table);
     applyStrike(cueBall(copy), currentShot());
-    paths = predictPaths(copy, 6);
-    readoutNode.replaceChildren();
-    const movingIds = new Set(
-      paths.filter((path) => path.points.length > 2).map((path) => path.id),
-    );
-    movingIds.add(0);
-    for (const ball of table.balls) {
-      if (ball.pocketed || !movingIds.has(ball.id)) continue;
-      const item = document.createElement("li");
-      const speed = ball.id === 0 ? powerSpeed() : speedOf(ball);
-      const spin = ball.id === 0 ? cueSpinLabel() : spinLabel(ball.wx, ball.wy, ball.wz);
-      item.textContent = `${ballName(ball.id)}: ${speed.toFixed(2)} m/s, ${spin}`;
-      readoutNode.append(item);
+    const predicted = predictPaths(copy, 6);
+    paths = predicted.filter((path) => path.id === 0 || pathTravel(path.points) > 0.02);
+    const preview = cloneState(table);
+    applyStrike(cueBall(preview), currentShot());
+    const peaks = new Map<number, { speed: number; wx: number; wy: number; wz: number }>();
+    simulateUntilRest(preview, 6, (state) => {
+      for (const ball of state.balls) {
+        if (ball.pocketed) continue;
+        const speed = speedOf(ball);
+        const previous = peaks.get(ball.id);
+        if (!previous || speed > previous.speed) {
+          peaks.set(ball.id, { speed, wx: ball.wx, wy: ball.wy, wz: ball.wz });
+        }
+      }
+    });
+    const ranked = paths
+      .filter((path) => path.id !== 0)
+      .map((path) => ({ id: path.id, peak: peaks.get(path.id) }))
+      .filter((item) => item.peak && item.peak.speed >= 0.08)
+      .sort((a, b) => (b.peak?.speed ?? 0) - (a.peak?.speed ?? 0))
+      .slice(0, 4);
+    const lines = [`Cue ${powerSpeed().toFixed(2)} m/s, ${cueSpinLabel()}`];
+    for (const item of ranked) {
+      const peak = item.peak;
+      if (!peak) continue;
+      lines.push(`${ballName(item.id)} ${peak.speed.toFixed(2)} m/s, ${spinLabel(peak.wx, peak.wy, peak.wz)}`);
     }
+    writeReadout(lines);
   };
 
   const cueSpinLabel = () => {
     const shot = currentShot();
     const vertical = (2.5 * shot.tipY * shot.speed) / BALL_RADIUS;
     const side = (2.5 * shot.tipX * shot.speed) / BALL_RADIUS;
-    return `follow/draw ${vertical.toFixed(0)} rad/s, side ${side.toFixed(0)} rad/s`;
+    return `follow ${vertical.toFixed(0)}, side ${side.toFixed(0)}`;
   };
 
   const finishShot = () => {
@@ -266,6 +316,7 @@ function startGame(): void {
     ghost = null;
     trace = emptyTrace();
     predictionDirty = true;
+    scene.resetOrientations();
     drawSpinPad();
     refreshControls();
   };
@@ -408,10 +459,27 @@ function startGame(): void {
     event.preventDefault();
   });
 
-  window.addEventListener("resize", () => scene.resize());
+  const syncPlayfield = () => {
+    const canvasBox = canvasNode.getBoundingClientRect();
+    const topBox = topbarNode.getBoundingClientRect();
+    const stackBox = statusStackNode.getBoundingClientRect();
+    const controlsBox = controlsNode.getBoundingClientRect();
+    scene.setPlayfield({
+      top: Math.max(topBox.bottom, stackBox.bottom) - canvasBox.top,
+      right: 6,
+      bottom: canvasBox.bottom - controlsBox.top,
+      left: 6,
+    });
+  };
+
+  window.addEventListener("resize", () => {
+    scene.resize();
+    syncPlayfield();
+  });
 
   drawSpinPad();
   refreshControls();
+  syncPlayfield();
 
   const frame = (now: number) => {
     // Do not drop simulation time when a frame is late. The stepper catches up
@@ -442,6 +510,7 @@ function startGame(): void {
     if (shotActive && !anyBallMoving(table.balls)) finishShot();
 
     updatePrediction();
+    syncPlayfield();
     scene.sync(
       table,
       {
@@ -469,5 +538,5 @@ function ballName(id: number): string {
 
 function spinLabel(wx: number, wy: number, wz: number): string {
   const roll = Math.hypot(wx, wy);
-  return `spin ${roll.toFixed(0)} rad/s, side ${wz.toFixed(0)} rad/s`;
+  return `spin ${roll.toFixed(0)}, side ${wz.toFixed(0)}`;
 }

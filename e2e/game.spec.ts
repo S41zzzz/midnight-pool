@@ -24,7 +24,22 @@ test("toggles the physics view", async ({ page }) => {
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("physics-panel")).toBeVisible();
-  await expect(page.getByTestId("physics-panel")).toContainText("Cue:");
+  await expect(page.getByTestId("physics-panel")).toContainText("Cue");
+  await expect(page.getByTestId("physics-panel")).not.toContainText("0.00 m/s");
+});
+
+test("keeps the table clear of the chrome and the lamp", async ({ page }) => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    const canvas = page.locator("#table");
+    await expect(canvas).toHaveAttribute("data-table-inside", "true");
+    await expect(canvas).toHaveAttribute("data-lamp-clear", "true");
+  }
 });
 
 test("keeps the controls usable on a phone-width screen", async ({ page }) => {
