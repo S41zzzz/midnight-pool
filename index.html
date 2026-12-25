@@ -22,46 +22,6 @@
       <canvas id="table" aria-label="Pool table"></canvas>
 
       <header class="topbar">
-        <div class="brand">
-          <p class="eyebrow">Late-night 8-ball</p>
-          <h1>Midnight Pool</h1>
-        </div>
-        <div class="top-actions">
-          <label class="choice">
-            Mode
-            <select id="mode-select" data-testid="mode-select">
-              <option value="computer" selected>Vs computer</option>
-              <option value="solo">Solo practice</option>
-            </select>
-          </label>
-          <label class="choice" id="level-choice">
-            Level
-            <select id="level-select" data-testid="level-select">
-              <option value="easy">Easy</option>
-              <option value="medium" selected>Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-          <button type="button" id="physics-toggle" aria-pressed="false" data-testid="physics-toggle">
-            Physics view
-          </button>
-          <button type="button" id="mute-toggle" aria-pressed="false" data-testid="mute-toggle">
-            Game sounds
-          </button>
-          <button type="button" id="music-toggle" aria-pressed="true" data-testid="music-toggle">
-            Music
-          </button>
-          <button type="button" id="bar-toggle" aria-pressed="true" data-testid="bar-toggle">
-            Bar noise
-          </button>
-          <button type="button" id="rules-toggle" aria-expanded="false" aria-controls="rules-panel">
-            Rules
-          </button>
-          <button type="button" id="restart" data-testid="restart">Restart</button>
-        </div>
-      </header>
-
-      <div class="status-stack" id="status-stack">
         <section class="scoreboard" id="scoreboard" data-testid="scoreboard" aria-label="Scoreboard">
           <div class="score-side" data-player="0">
             <p class="score-name"><span data-name>You</span> <span data-group>Open</span></p>
@@ -76,12 +36,46 @@
           </div>
           <p class="rack-score" id="rack-score" data-testid="rack-score">Racks: You 0, Computer 0</p>
         </section>
+        <button type="button" id="menu-toggle" data-testid="menu-toggle" aria-expanded="false" aria-controls="menu-panel">
+          Menu
+        </button>
+      </header>
+
+      <div class="status-stack" id="status-stack">
         <p id="status" class="status" role="status" aria-live="polite" data-testid="status">
           Break from the head string. Drag to aim, then shoot.
         </p>
         <p id="live-announce" class="sr-only" aria-live="assertive" data-testid="live-announce"></p>
-        <p id="physics-panel" class="physics-hud" hidden data-testid="physics-panel"></p>
       </div>
+
+      <section id="menu-panel" class="menu-panel" hidden data-testid="menu-panel">
+        <h2>Menu</h2>
+        <label class="choice">
+          Mode
+          <select id="mode-select" data-testid="mode-select">
+            <option value="computer" selected>Vs computer</option>
+            <option value="solo">Solo practice</option>
+          </select>
+        </label>
+        <label class="choice" id="level-choice">
+          Level
+          <select id="level-select" data-testid="level-select">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+        <button type="button" id="physics-toggle" aria-pressed="false" data-testid="physics-toggle">
+          Physics view
+        </button>
+        <p id="physics-panel" class="physics-hud" hidden data-testid="physics-panel"></p>
+        <button type="button" id="mute-toggle" aria-pressed="true" data-testid="mute-toggle">Game sounds</button>
+        <button type="button" id="music-toggle" aria-pressed="true" data-testid="music-toggle">Music</button>
+        <button type="button" id="bar-toggle" aria-pressed="true" data-testid="bar-toggle">Bar noise</button>
+        <button type="button" id="rules-toggle" aria-expanded="false" aria-controls="rules-panel">Rules</button>
+        <button type="button" id="restart" data-testid="restart">Restart</button>
+        <button type="button" id="menu-close">Close menu</button>
+      </section>
 
       <section id="result-panel" class="result-panel" hidden data-testid="result-panel" role="dialog" aria-labelledby="result-title">
         <h2 id="result-title">Rack over</h2>
@@ -106,7 +100,7 @@
       </section>
 
       <footer class="controls">
-        <div class="spin-block">
+        <div class="spin-block" id="spin-block" hidden>
           <label id="spin-label" for="spin-pad">Strike point</label>
           <canvas
             id="spin-pad"
@@ -133,14 +127,22 @@
             aria-valuetext="62 percent"
           />
           <div class="shot-row">
+            <button type="button" id="spin-toggle" data-testid="spin-toggle" aria-expanded="false" aria-controls="spin-block" aria-label="Strike point">
+              Cue
+            </button>
             <button type="button" id="shoot" data-testid="shoot">Shoot</button>
             <button type="button" id="camera-toggle" aria-pressed="false" data-testid="camera-toggle">
-              Behind ball
+              Top view
             </button>
-            <p class="hint">Drag the cloth to aim. Arrow keys aim and set power.</p>
           </div>
         </div>
       </footer>
+    </div>
+
+    <div id="start-screen" class="start-screen" data-testid="start-screen">
+      <p class="eyebrow">Late-night 8-ball</p>
+      <h1>Midnight Pool</h1>
+      <button type="button" id="play" data-testid="play">Play</button>
     </div>
 
     <div id="no-webgl" class="no-webgl" hidden>

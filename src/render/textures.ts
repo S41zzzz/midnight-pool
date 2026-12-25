@@ -129,7 +129,7 @@ export function makeBallTexture(id: number, width = 512): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
   const height = canvas.height;
-  const badge = width * 0.13;
+  const badge = width * 0.18;
 
   if (id === 0) {
     ctx.fillStyle = "#f7f3ea";

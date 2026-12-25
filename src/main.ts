@@ -82,6 +82,13 @@ const spinReadout = document.querySelector<HTMLParagraphElement>("#spin-readout"
 const canvas = document.querySelector<HTMLCanvasElement>("#table");
 const noWebgl = document.querySelector<HTMLElement>("#no-webgl");
 const app = document.querySelector<HTMLElement>("#app");
+const startScreen = document.querySelector<HTMLElement>("#start-screen");
+const playBtn = document.querySelector<HTMLButtonElement>("#play");
+const menuToggle = document.querySelector<HTMLButtonElement>("#menu-toggle");
+const menuPanel = document.querySelector<HTMLElement>("#menu-panel");
+const menuClose = document.querySelector<HTMLButtonElement>("#menu-close");
+const spinToggle = document.querySelector<HTMLButtonElement>("#spin-toggle");
+const spinBlock = document.querySelector<HTMLElement>("#spin-block");
 
 function required<T>(value: T | null, name: string): T {
   if (!value) throw new Error(`Missing ${name}`);
@@ -116,9 +123,17 @@ const spinText = required(spinReadout, "spin readout");
 const canvasNode = required(canvas, "canvas");
 const noWebglNode = required(noWebgl, "webgl message");
 const appNode = required(app, "app");
+const startScreenNode = required(startScreen, "start screen");
+const playNode = required(playBtn, "play");
+const menuToggleNode = required(menuToggle, "menu");
+const menuPanelNode = required(menuPanel, "menu panel");
+const menuCloseNode = required(menuClose, "menu close");
+const spinToggleNode = required(spinToggle, "strike point");
+const spinBlockNode = required(spinBlock, "strike point panel");
 
 if (!webglAvailable()) {
   appNode.hidden = true;
+  startScreenNode.hidden = true;
   noWebglNode.hidden = false;
 } else {
   startGame();
@@ -177,8 +192,13 @@ function startGame(): void {
 
   const humanTurn = () => match.mode === "solo" || match.current === 0;
 
+  let statusTimer = 0;
   const setStatus = (text: string) => {
+    if (statusNode.textContent === text && !statusNode.classList.contains("faded")) return;
     statusNode.textContent = text;
+    statusNode.classList.remove("faded");
+    window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => statusNode.classList.add("faded"), 2200);
   };
 
   const announce = (text: string) => {
@@ -215,10 +235,10 @@ function startGame(): void {
     }
     levelChoiceNode.hidden = match.mode !== "computer";
     cameraNode.setAttribute("aria-pressed", String(cameraMode === "top"));
-    cameraNode.textContent = cameraMode === "behind" ? "Behind ball" : "Top view";
+    cameraNode.textContent = cameraMode === "behind" ? "Top view" : "Behind ball";
     cameraNode.setAttribute(
       "aria-label",
-      cameraMode === "behind" ? "Behind ball view. Switch to top view." : "Top view. Switch to behind ball view.",
+      cameraMode === "behind" ? "Switch to top view" : "Switch to behind ball view",
     );
   };
 
@@ -733,12 +753,31 @@ function startGame(): void {
     paintSoundButtons();
   });
 
+  const setMenuOpen = (open: boolean) => {
+    menuPanelNode.hidden = !open;
+    menuToggleNode.setAttribute("aria-expanded", String(open));
+  };
   const setRulesOpen = (open: boolean) => {
     rulesPanelNode.hidden = !open;
     rulesNode.setAttribute("aria-expanded", String(open));
   };
-  rulesNode.addEventListener("click", () => setRulesOpen(rulesPanelNode.hasAttribute("hidden")));
+  const setSpinOpen = (open: boolean) => {
+    spinBlockNode.hidden = !open;
+    spinToggleNode.setAttribute("aria-expanded", String(open));
+  };
+  menuToggleNode.addEventListener("click", () => setMenuOpen(menuPanelNode.hasAttribute("hidden")));
+  menuCloseNode.addEventListener("click", () => setMenuOpen(false));
+  spinToggleNode.addEventListener("click", () => setSpinOpen(spinBlockNode.hasAttribute("hidden")));
+  playNode.addEventListener("click", () => {
+    startScreenNode.hidden = true;
+    void sounds.unlock();
+  });
+  rulesNode.addEventListener("click", () => {
+    setMenuOpen(false);
+    setRulesOpen(rulesPanelNode.hasAttribute("hidden"));
+  });
   rulesCloseNode.addEventListener("click", () => setRulesOpen(false));
+  restartNode.addEventListener("click", () => setMenuOpen(false));
 
   window.addEventListener("keydown", (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLCanvasElement || event.target instanceof HTMLSelectElement) return;
@@ -776,27 +815,14 @@ function startGame(): void {
   const syncPlayfield = () => {
     const canvasBox = canvasNode.getBoundingClientRect();
     const topBox = topbarNode.getBoundingClientRect();
-    const landscape = window.innerHeight < 520 && window.innerWidth > window.innerHeight;
     statusStackNode.style.top = `${Math.ceil(topBox.bottom + 4)}px`;
     const stackBox = statusStackNode.getBoundingClientRect();
     const controlsBox = controlsNode.getBoundingClientRect();
-    let left = 6;
-    let right = 6;
-    let top = Math.max(topBox.bottom, stackBox.bottom) - canvasBox.top;
-    if (landscape) {
-      const you = document.querySelector<HTMLElement>('[data-player="0"]')?.getBoundingClientRect();
-      const computer = document.querySelector<HTMLElement>('[data-player="1"]')?.getBoundingClientRect();
-      const statusBox = statusNode.getBoundingClientRect();
-      if (you) left = Math.max(left, you.right - canvasBox.left + 6);
-      if (computer) right = Math.max(right, canvasBox.right - computer.left + 6);
-      // Side scores sit in the margins. The cloth can rise beside them.
-      top = Math.max(topBox.bottom, statusBox.bottom) - canvasBox.top + 2;
-    }
     scene.setPlayfield({
-      top,
-      right,
+      top: Math.max(topBox.bottom, stackBox.bottom) - canvasBox.top,
+      right: 6,
       bottom: canvasBox.bottom - controlsBox.top,
-      left,
+      left: 6,
     });
   };
 

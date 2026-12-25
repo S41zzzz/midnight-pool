@@ -10,14 +10,23 @@ async function openGame(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto("/?seed=11&e2e=1");
   await expect(page.getByRole("heading", { name: "Midnight Pool" })).toBeVisible();
+  await page.getByTestId("play").click();
+  await expect(page.getByTestId("start-screen")).toBeHidden();
   await expect(page.locator("#table")).toBeVisible();
+}
+
+async function openMenu(page: Page) {
+  await page.getByTestId("menu-toggle").click();
+  await expect(page.getByTestId("menu-panel")).toBeVisible();
 }
 
 test("loads the table and the opening prompt", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Midnight Pool" })).toBeVisible();
+  await page.getByTestId("play").click();
   await expect(page.getByTestId("status")).toContainText("Break from the head string");
   await expect(page.getByTestId("shoot")).toBeEnabled();
+  await openMenu(page);
   await expect(page.getByTestId("mode-select")).toHaveValue("computer");
   await expect(page.getByTestId("level-select")).toHaveValue("medium");
   await expect(page.locator("#no-webgl")).toBeHidden();
@@ -25,6 +34,8 @@ test("loads the table and the opening prompt", async ({ page }) => {
 
 test("toggles the physics view", async ({ page }) => {
   await page.goto("/");
+  await page.getByTestId("play").click();
+  await openMenu(page);
   const toggle = page.getByTestId("physics-toggle");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -77,7 +88,7 @@ for (const size of sizes) {
 
   test(`keeps the scoreboard off the table on ${size.name}`, async ({ page }) => {
     await openGame(page, size.width, size.height);
-    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Top view");
     await page.getByTestId("camera-toggle").click();
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "top");
     await expect(page.locator("#table")).toHaveAttribute("data-table-inside", "true");
@@ -97,15 +108,19 @@ test("switches to solo practice and starts a rematch from the result screen", as
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?e2e=1&seed=3");
+  await page.getByTestId("play").click();
+  await openMenu(page);
   await page.getByTestId("level-select").selectOption("hard");
   await expect(page.getByTestId("level-select")).toHaveValue("hard");
   await page.getByTestId("mode-select").selectOption("solo");
   await expect(page.getByTestId("level-select")).toBeHidden();
+  await page.getByRole("button", { name: "Close menu" }).click();
   await expect(page.getByTestId("status")).toContainText("Break from the head string");
   await page.getByTestId("shoot").click();
   await expect(page.getByTestId("shoot")).toBeEnabled({ timeout: 40_000 });
 
   await page.goto("/?e2e=1&seed=3");
+  await page.getByTestId("play").click();
   await page.evaluate(() => {
     const api = (window as unknown as { __midnightPool: { forceResult(winner: 0 | 1): void } }).__midnightPool;
     api.forceResult(0);
@@ -138,16 +153,18 @@ for (const size of sizes) {
   test(`switches views and shoots in each on ${size.name}`, async ({ page }) => {
     test.setTimeout(90_000);
     await openGame(page, size.width, size.height);
+    await openMenu(page);
     await page.getByTestId("mode-select").selectOption("solo");
+    await page.getByRole("button", { name: "Close menu" }).click();
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
     await expect(page.getByTestId("camera-toggle")).toBeVisible();
-    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Top view");
 
     await page.getByTestId("shoot").click();
     await expect(page.getByTestId("status")).toContainText("Balls are moving");
     await page.getByTestId("camera-toggle").click();
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "top");
-    await expect(page.getByTestId("camera-toggle")).toHaveText("Top view");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
     await expect(page.locator("#table")).toHaveAttribute("data-table-inside", "true");
     await expect(page.locator("#table")).toHaveAttribute("data-lamp-clear", "true");
 
@@ -159,7 +176,7 @@ for (const size of sizes) {
     await expect(page.getByTestId("shoot")).toBeEnabled({ timeout: 40_000 });
     await page.getByTestId("camera-toggle").click();
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
-    await expect(page.getByTestId("camera-toggle")).toHaveText("Behind ball");
+    await expect(page.getByTestId("camera-toggle")).toHaveText("Top view");
     await page.getByTestId("shoot").click();
     await expect(page.getByTestId("status")).toContainText("Balls are moving");
     await expect(page.locator("#table")).toHaveAttribute("data-camera", "behind");
@@ -202,8 +219,10 @@ for (const size of sizes) {
 test("keeps the controls usable on a phone-width screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.getByTestId("play").click();
   await expect(page.getByTestId("shoot")).toBeVisible();
   await expect(page.getByTestId("power")).toBeVisible();
+  await page.getByTestId("spin-toggle").click();
   await expect(page.getByTestId("spin-pad")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);

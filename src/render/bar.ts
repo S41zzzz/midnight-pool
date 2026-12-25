@@ -54,7 +54,7 @@ function glass(): THREE.Mesh {
 
 function makePatron(seed: number): Patron {
   const body = new THREE.Group();
-  const shade = seed % 2 === 0 ? "#2a1c14" : "#3a281c";
+  const shade = seed % 2 === 0 ? "#6a4630" : "#7a5236";
   const mat = new THREE.MeshBasicMaterial({ color: shade });
   const tall = 1.45 + (seed % 4) * 0.08;
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.62, 0.16), mat);
@@ -113,13 +113,15 @@ export class BarRoom {
 
     const shelfMat = new THREE.MeshBasicMaterial({ color: "#5a3420" });
     for (let row = 0; row < 2; row++) {
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 2.2), shelfMat);
-      shelf.position.set(1.88, 0.22 + row * 0.2, 0);
+      const shelfY = 0.08 + row * 0.18;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 2.2), shelfMat);
+      shelf.position.set(1.86, shelfY, 0);
       this.behindOnly.add(shelf);
       for (let i = 0; i < 7; i++) {
         const colors = ["#6b3a22", "#1f4a32", "#7a2430", "#c4a574", "#3a2418"];
-        const item = i % 3 === 0 ? glass() : bottle(colors[i % colors.length] ?? "#6b3a22", 0.14 + (i % 3) * 0.03);
-        item.position.set(1.88, 0.32 + row * 0.2, -1.05 + i * 0.35);
+        const height = i % 3 === 0 ? 0.07 : 0.12 + (i % 3) * 0.02;
+        const item = i % 3 === 0 ? glass() : bottle(colors[i % colors.length] ?? "#6b3a22", height);
+        item.position.set(1.86, shelfY + 0.02 + height / 2, -1.05 + i * 0.35);
         this.behindOnly.add(item);
       }
     }
