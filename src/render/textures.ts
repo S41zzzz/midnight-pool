@@ -33,41 +33,55 @@ export function makeClothTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#0d5c38";
+  ctx.fillStyle = "#116b40";
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) {
-    const shade = 18 + ((i * 17) % 22);
-    ctx.fillStyle = `rgba(${shade}, ${70 + (i % 24)}, ${52}, 0.22)`;
+  for (let i = 0; i < 2200; i++) {
+    const lift = 28 + ((i * 17) % 26);
+    ctx.fillStyle = `rgba(${lift}, ${110 + (i % 30)}, ${72}, 0.18)`;
     ctx.fillRect((i * 47) % 256, (i * 91) % 256, 2, 1);
   }
   const texture = canvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(6, 3);
+  texture.repeat.set(7, 3.5);
   return texture;
 }
 
-/** Dark walnut grain for the rails. */
+/** Polished walnut grain. The colour lives in the map so the rail stays readable. */
 export function makeWoodTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
+  canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#3a2418";
-  ctx.fillRect(0, 0, 256, 256);
+  const base = ctx.createLinearGradient(0, 0, 0, 256);
+  base.addColorStop(0, "#8a5532");
+  base.addColorStop(0.45, "#6e4024");
+  base.addColorStop(1, "#5a321c");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 256);
   for (let y = 0; y < 256; y++) {
-    const wave = Math.sin(y * 0.18) * 8 + Math.sin(y * 0.47) * 3;
-    ctx.strokeStyle = `rgba(20, 10, 6, ${0.18 + (y % 7) * 0.02})`;
+    const wave = Math.sin(y * 0.11) * 10 + Math.sin(y * 0.37) * 4;
+    const dark = y % 9 === 0;
+    ctx.strokeStyle = dark ? "rgba(42, 22, 12, 0.45)" : "rgba(120, 72, 40, 0.28)";
+    ctx.lineWidth = dark ? 1.4 : 1;
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.bezierCurveTo(80, y + wave, 160, y - wave, 256, y + wave * 0.4);
+    ctx.bezierCurveTo(140, y + wave, 320, y - wave, 512, y + wave * 0.35);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 18; i++) {
+    ctx.strokeStyle = "rgba(214, 164, 108, 0.16)";
+    ctx.beginPath();
+    const y = 12 + i * 13;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(160, y + 6, 340, y - 5, 512, y + 2);
     ctx.stroke();
   }
   const texture = canvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 1);
+  texture.repeat.set(3, 1);
   return texture;
 }
 
@@ -76,104 +90,95 @@ function drawNumberBadge(
   x: number,
   y: number,
   label: string,
-  radius = 46,
+  radius: number,
 ): void {
   ctx.beginPath();
-  ctx.fillStyle = "#f7f4ee";
+  ctx.fillStyle = "#f6f1e6";
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.lineWidth = Math.max(1.5, radius * 0.08);
+  ctx.strokeStyle = "rgba(40, 28, 18, 0.35)";
+  ctx.stroke();
   ctx.fillStyle = "#1a120c";
-  ctx.font = `bold ${Math.round(radius * 1.15)}px Georgia, serif`;
+  ctx.font = `bold ${Math.round(radius * 1.25)}px Georgia, serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, x, y + 2);
+  ctx.fillText(label, x, y + radius * 0.04);
 }
 
 /**
- * Equirectangular ball map. The number sits on both sides of the ball so it
- * stays readable as the ball turns. Stripes get a pale band around the middle.
+ * Equirectangular ball map. Numbers sit on opposite sides of the equator so
+ * they turn with the ball. Stripes keep a coloured band and white caps.
  */
-export function makeBallTexture(id: number): THREE.CanvasTexture {
+export function makeBallTexture(id: number, width = 512): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = width;
+  canvas.height = width / 2;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
+  const height = canvas.height;
+  const badge = width * 0.105;
 
   if (id === 0) {
-    ctx.fillStyle = "#f4f1ea";
-    ctx.fillRect(0, 0, 512, 256);
-    // A small red spot so the cue ball's roll is visible.
+    ctx.fillStyle = "#f7f3ea";
+    ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = "#b42318";
     ctx.beginPath();
-    ctx.arc(256, 36, 11, 0, Math.PI * 2);
+    ctx.arc(width * 0.25, height * 0.5, badge * 0.38, 0, Math.PI * 2);
+    ctx.arc(width * 0.75, height * 0.5, badge * 0.38, 0, Math.PI * 2);
     ctx.fill();
   } else {
     const color = BALL_COLORS[id] ?? "#888888";
     const stripe = id >= 9;
-    ctx.fillStyle = stripe ? "#f3efe6" : color;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = stripe ? "#f4efe6" : color;
+    ctx.fillRect(0, 0, width, height);
     if (stripe) {
       ctx.fillStyle = color;
-      ctx.fillRect(0, 86, 512, 84);
+      ctx.fillRect(0, height * 0.33, width, height * 0.34);
     }
-    // SphereGeometry puts v = 0 at the top of the ball, which is canvas y = 0.
-    // The elevated camera sees that pole, so the number lives there.
-    drawNumberBadge(ctx, 256, 48, String(id), 40);
-    drawNumberBadge(ctx, 128, 128, String(id));
-    drawNumberBadge(ctx, 384, 128, String(id));
+    // Equator is the middle of the map. Two badges, half a turn apart.
+    drawNumberBadge(ctx, width * 0.25, height * 0.5, String(id), badge);
+    drawNumberBadge(ctx, width * 0.75, height * 0.5, String(id), badge);
   }
 
   return canvasTexture(canvas);
 }
 
-/** Camera-facing number, so the ball stays readable from the elevated view. */
-export function makeNumberSprite(id: number): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.clearRect(0, 0, 128, 128);
-  ctx.beginPath();
-  ctx.fillStyle = "#f7f4ee";
-  ctx.arc(64, 64, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#1a120c";
-  ctx.font = "bold 64px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(String(id), 64, 68);
-  return canvasTexture(canvas);
-}
-
-/** Small studio environment so the glossy balls have something to reflect. */
+/** Studio environment: a warm lamp and a dim room for the balls to reflect. */
 export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#120e0c");
+  scene.background = new THREE.Color("#1a120e");
 
   const room = new THREE.Mesh(
     new THREE.SphereGeometry(8, 24, 16),
-    new THREE.MeshBasicMaterial({ color: "#1a1410", side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: "#241810", side: THREE.BackSide }),
   );
   scene.add(room);
 
   const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.7, 16, 12),
-    new THREE.MeshBasicMaterial({ color: "#ffd7a1" }),
+    new THREE.SphereGeometry(0.85, 16, 12),
+    new THREE.MeshBasicMaterial({ color: "#ffe2b0" }),
   );
-  lamp.position.set(0, 3.2, 0);
+  lamp.position.set(0, 3.4, 0);
   scene.add(lamp);
 
   const warm = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 3),
-    new THREE.MeshBasicMaterial({ color: "#6a4a28" }),
+    new THREE.PlaneGeometry(7, 3.2),
+    new THREE.MeshBasicMaterial({ color: "#8a5a30" }),
   );
-  warm.position.set(0, 1.2, -3);
+  warm.position.set(0, 1.1, -3.2);
   scene.add(warm);
 
+  const cool = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 2.4),
+    new THREE.MeshBasicMaterial({ color: "#3a4650" }),
+  );
+  cool.position.set(-3.4, 1.4, 0.4);
+  cool.rotation.y = Math.PI / 2;
+  scene.add(cool);
+
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const texture = pmrem.fromScene(scene, 0.04).texture;
+  const texture = pmrem.fromScene(scene, 0.03).texture;
   pmrem.dispose();
   return texture;
 }
