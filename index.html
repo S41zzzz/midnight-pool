@@ -22,13 +22,17 @@
       <canvas id="table" aria-label="Pool table"></canvas>
 
       <header class="topbar">
+        <div class="hud-cluster">
         <section class="scoreboard" id="scoreboard" data-testid="scoreboard" aria-label="Scoreboard">
           <div class="score-side" data-player="0">
             <p class="score-name"><span data-name>You</span> <span data-group>Open</span></p>
             <div class="ball-row" data-balls></div>
             <p class="score-count" data-count>0 down</p>
           </div>
-          <p class="score-turn" id="turn-label" data-testid="turn-label">Your break</p>
+          <div class="score-mid">
+            <p class="score-turn" id="turn-label" data-testid="turn-label">Your break</p>
+            <div class="ball-row open-balls" data-open-balls></div>
+          </div>
           <div class="score-side" data-player="1">
             <p class="score-name"><span data-name>Computer</span> <span data-group>Open</span></p>
             <div class="ball-row" data-balls></div>
@@ -39,6 +43,7 @@
         <button type="button" id="menu-toggle" data-testid="menu-toggle" aria-expanded="false" aria-controls="menu-panel">
           Menu
         </button>
+        </div>
       </header>
 
       <div class="status-stack" id="status-stack">

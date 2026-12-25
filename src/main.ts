@@ -28,6 +28,8 @@ import {
   type MatchMode,
   type MatchState,
 } from "./game/rules";
+import { predictAim } from "./game/aimGuide";
+import { legalTargets } from "./game/rules";
 import {
   BALL_RADIUS,
   MAX_CUE_SPEED,
@@ -921,6 +923,13 @@ function startGame(): void {
     updatePrediction();
     syncPlayfield();
     const showCue = !shotActive && match.status === "playing" && !placing && (humanTurn() || cpuTurn.phase === "line" || cpuTurn.phase === "practice" || cpuTurn.phase === "strike");
+    const guideAngle =
+      cpuTurn.plan && (cpuTurn.phase === "line" || cpuTurn.phase === "practice" || cpuTurn.phase === "strike")
+        ? cpuTurn.plan.shot.angle
+        : aimAngle;
+    const legalIds = legalTargets(match, table.balls);
+    const guide = showCue ? predictAim(table, guideAngle, legalIds) : null;
+    const groupsSet = match.players[0].group !== "open";
     scene.sync(
       table,
       {
@@ -936,6 +945,9 @@ function startGame(): void {
         computerTurn: match.mode === "computer" && match.current === 1 && match.status === "playing",
         shotActive,
         cuePull,
+        guide,
+        legalIds,
+        markLegal: groupsSet && humanTurn() && !shotActive && !placing,
       },
       rawDt,
     );

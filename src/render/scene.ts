@@ -16,8 +16,8 @@ import {
 } from "./framing";
 import { desiredBehindPose, easePose, type CameraPose } from "./broadcast";
 import { BarRoom } from "./bar";
-import { PixelPass, snapCameraToPixels } from "./pixel";
-import { makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
+import type { AimGuide } from "../game/aimGuide";
+import { makeBallMaterial, makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
 
 export interface PathLine {
   id: number;
@@ -39,10 +39,15 @@ export interface ViewState {
   computerTurn: boolean;
   shotActive: boolean;
   cuePull: number;
+  guide: AimGuide | null;
+  legalIds: number[];
+  markLegal: boolean;
 }
 
 interface BallView {
   mesh: THREE.Mesh;
+  blob: THREE.Mesh;
+  ring: THREE.Mesh;
   drop: number;
   oriented: boolean;
 }
@@ -78,8 +83,26 @@ function projectLampShade(
 }
 
 const PATH_COLORS = ["#f4efe6", "#f0c431", "#7eb6ff", "#ff8d84", "#d7b4f0", "#ffc089"];
+
+function makeDashTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 4;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is unavailable.");
+  ctx.clearRect(0, 0, 32, 4);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 18, 4);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 const RAIL_HEIGHT = 0.058;
-const LAMP_RADIUS = 0.09;
+const LAMP_RADIUS = 0.16;
 const CORD_RADIUS = 0.018;
 
 export class PoolScene {
@@ -89,27 +112,34 @@ export class PoolScene {
   private readonly balls = new Map<number, BallView>();
   private readonly cue = new THREE.Group();
   private readonly aimLine: THREE.Mesh;
+  private readonly aimDash: THREE.CanvasTexture;
+  private readonly objectLine: THREE.Mesh;
+  private readonly ghostRing: THREE.Mesh;
   private readonly pathGroup = new THREE.Group();
   private readonly overlay = new THREE.Scene();
   private readonly overlayPaths = new THREE.Group();
-  private readonly pixels = new PixelPass();
   private readonly bar = new BarRoom();
   private readonly ghost: THREE.Mesh;
   private readonly canvas: HTMLCanvasElement;
   private readonly quality: "high" | "low";
+  private facedMode: CameraMode | null = null;
+  private wasShot = false;
   private readonly lampFixture = new THREE.Group();
   private readonly lampLight: THREE.SpotLight;
   private insets: PlayfieldInsets = { top: 96, right: 8, bottom: 120, left: 8 };
   private frame: FrameResult | null = null;
   private pose: CameraPose | null = null;
   private topKey = "";
+  private lastTable: TableState | null = null;
+  private viewOffsetX = 0;
+  private viewOffsetY = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: "high" | "low") {
     this.canvas = canvas;
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: true,
       alpha: false,
       powerPreference: "high-performance",
     });
@@ -117,8 +147,8 @@ export class PoolScene {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
-    // One canvas pixel per CSS pixel. The pixel pass does the chunky scaling.
-    this.renderer.setPixelRatio(1);
+    // Full device pixels, capped, so balls and the aim guide stay readable.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 30);
     this.scene.background = new THREE.Color("#100c09");
@@ -134,12 +164,33 @@ export class PoolScene {
     this.buildCue();
 
     this.aimLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 0.018),
-      new THREE.MeshBasicMaterial({ color: "#fff6d2", depthTest: true }),
+      new THREE.PlaneGeometry(1, 0.028),
+      new THREE.MeshBasicMaterial({ color: "#fff6d2", depthTest: false, transparent: true }),
     );
+    this.aimDash = makeDashTexture();
     this.aimLine.rotation.x = -Math.PI / 2;
     this.aimLine.visible = false;
     this.overlay.add(this.aimLine);
+    this.objectLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 0.022),
+      new THREE.MeshBasicMaterial({ color: "#ffe7a8", depthTest: false }),
+    );
+    this.objectLine.rotation.x = -Math.PI / 2;
+    this.objectLine.visible = false;
+    this.overlay.add(this.objectLine);
+    this.ghostRing = new THREE.Mesh(
+      new THREE.RingGeometry(BALL_RADIUS * 0.92, BALL_RADIUS * 1.22, 32),
+      new THREE.MeshBasicMaterial({
+        color: "#fff6d2",
+        side: THREE.DoubleSide,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.92,
+      }),
+    );
+    this.ghostRing.rotation.x = -Math.PI / 2;
+    this.ghostRing.visible = false;
+    this.overlay.add(this.ghostRing);
     this.overlay.add(this.overlayPaths);
     this.scene.add(this.pathGroup);
 
@@ -177,30 +228,17 @@ export class PoolScene {
       new THREE.MeshStandardMaterial({ color: "#2a1c12", roughness: 0.92 }),
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.78;
+    floor.position.y = -0.82;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: "#3a281c", roughness: 0.96 });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), wallMat);
-    back.position.set(0, 1.6, -5.2);
-    this.scene.add(back);
-    const left = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), wallMat);
-    left.position.set(-5.4, 1.6, 0);
-    left.rotation.y = Math.PI / 2;
-    this.scene.add(left);
-    const right = left.clone();
-    right.position.x = 5.4;
-    right.rotation.y = -Math.PI / 2;
-    this.scene.add(right);
-
-    const hemi = new THREE.HemisphereLight("#6a5340", "#0c0a08", 0.22);
+    const hemi = new THREE.HemisphereLight("#6a5340", "#0c0a08", 0.28);
     this.scene.add(hemi);
 
     // Warm cone over the bed. The middle stays readable, the cloth falls
     // off toward the cushions, and the rails still catch enough light to
     // read as the same walnut.
-    const lamp = new THREE.SpotLight("#ffc48a", 54, 8.5, 0.7, 0.66, 2);
+    const lamp = new THREE.SpotLight("#ffd09a", 48, 8.5, 0.78, 0.72, 2);
     lamp.position.set(0, 2.45, 0);
     lamp.target.position.set(0, 0, 0);
     lamp.castShadow = true;
@@ -210,6 +248,7 @@ export class PoolScene {
     lamp.shadow.radius = this.quality === "high" ? 5 : 3;
     lamp.shadow.camera.near = 0.4;
     lamp.shadow.camera.far = 8;
+    lamp.shadow.camera.layers.enable(2);
     this.scene.add(lamp);
     this.scene.add(lamp.target);
 
@@ -218,31 +257,48 @@ export class PoolScene {
     this.scene.add(fill);
 
     const shade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.09, 0.08, 24, 1, true),
-      new THREE.MeshStandardMaterial({
-        color: "#1f6a38",
-        emissive: "#1f8a45",
-        emissiveIntensity: 0.55,
-        roughness: 0.48,
+      new THREE.CylinderGeometry(0.07, 0.16, 0.1, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: "#3d8a46",
         side: THREE.DoubleSide,
+        fog: false,
       }),
     );
-    shade.position.y = 0;
+    shade.position.y = 0.01;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.01, 6, 18),
+      new THREE.MeshBasicMaterial({ color: "#245c30", fog: false }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.045;
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.028, 16, 12),
-      new THREE.MeshStandardMaterial({
-        color: "#ffe1b5",
-        emissive: "#ffbf78",
-        emissiveIntensity: 3.2,
-      }),
+      new THREE.SphereGeometry(0.05, 10, 8),
+      new THREE.MeshBasicMaterial({ color: "#fff1c4", fog: false }),
     );
     bulb.position.y = -0.07;
-    const cord = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.005, 0.005, 0.16, 8),
-      new THREE.MeshStandardMaterial({ color: "#2a211c" }),
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 12, 8),
+      new THREE.MeshBasicMaterial({ color: "#ffe7a8", transparent: true, opacity: 0.72, depthWrite: false, fog: false }),
     );
-    cord.position.y = 0.1;
-    this.lampFixture.add(shade, bulb, cord);
+    glow.position.y = -0.08;
+    const cone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.28, 0.42, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: "#ffe7a8",
+        transparent: true,
+        opacity: 0.07,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
+    );
+    cone.position.y = -0.28;
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, 0.28, 6),
+      new THREE.MeshBasicMaterial({ color: "#2a211c", fog: false }),
+    );
+    cord.position.y = 0.2;
+    this.lampFixture.add(shade, rim, bulb, glow, cone, cord);
     this.scene.add(this.lampFixture);
 
     return lamp;
@@ -254,7 +310,7 @@ export class PoolScene {
       new THREE.MeshStandardMaterial({
         map: makeClothTexture(),
         color: "#ffffff",
-        roughness: 0.94,
+        roughness: 0.92,
         metalness: 0,
       }),
     );
@@ -296,6 +352,15 @@ export class PoolScene {
       rail.castShadow = true;
       rail.receiveShadow = true;
       this.scene.add(rail);
+      const bevel = new THREE.Mesh(
+        alongX
+          ? new THREE.BoxGeometry(length, 0.008, railT * 0.42)
+          : new THREE.BoxGeometry(railT * 0.42, 0.008, length),
+        new THREE.MeshStandardMaterial({ color: "#c4a078", roughness: 0.42, metalness: 0.04 }),
+      );
+      bevel.position.set(x, railH + 0.002, z);
+      bevel.receiveShadow = true;
+      this.scene.add(bevel);
     };
 
     const longPiece = HALF_LENGTH - cornerGap - sideGap;
@@ -353,59 +418,105 @@ export class PoolScene {
     apron.receiveShadow = true;
     this.scene.add(apron);
 
-    const leather = new THREE.MeshStandardMaterial({ color: "#2a1810", roughness: 0.62 });
+    const leather = new THREE.MeshStandardMaterial({ color: "#3a2216", roughness: 0.7 });
+    const iron = new THREE.MeshStandardMaterial({ color: "#8a8074", roughness: 0.38, metalness: 0.55 });
     const holeMat = new THREE.MeshStandardMaterial({ color: "#030202", roughness: 0.96 });
     for (const pocket of pockets()) {
-      const cavity = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.08, 20), holeMat);
-      cavity.position.set(pocket.x, -0.01, pocket.y);
+      const cavity = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.05, 0.1, 20), holeMat);
+      cavity.position.set(pocket.x, -0.02, pocket.y);
       this.scene.add(cavity);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 8, 22), leather);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 22), leather);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(pocket.x, 0.02, pocket.y);
+      rim.position.set(pocket.x, 0.018, pocket.y);
       this.scene.add(rim);
-      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.034, 0.14, 22), holeMat);
-      hole.position.set(pocket.x, -0.03, pocket.y);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.005, 6, 22), iron);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(pocket.x, 0.028, pocket.y);
+      this.scene.add(band);
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.03, 0.16, 22), holeMat);
+      hole.position.set(pocket.x, -0.04, pocket.y);
       this.scene.add(hole);
     }
 
     const sightMat = new THREE.MeshStandardMaterial({
-      color: "#f0d7b0",
-      roughness: 0.35,
-      metalness: 0.15,
+      color: "#f3e2c0",
+      roughness: 0.28,
+      metalness: 0.22,
+    });
+    const sightRim = new THREE.MeshStandardMaterial({
+      color: "#8a6238",
+      roughness: 0.4,
+      metalness: 0.35,
     });
     for (let i = -3; i <= 3; i++) {
       if (i === 0) continue;
       for (const sign of [-1, 1]) {
-        const sight = new THREE.Mesh(new THREE.CircleGeometry(0.009, 12), sightMat);
+        const x = (i * TABLE_LENGTH) / 8;
+        const z = sign * (HALF_WIDTH + railT / 2);
+        const rim = new THREE.Mesh(new THREE.CircleGeometry(0.016, 4), sightRim);
+        rim.rotation.x = -Math.PI / 2;
+        rim.rotation.z = Math.PI / 4;
+        rim.position.set(x, railH + 0.0012, z);
+        this.scene.add(rim);
+        const sight = new THREE.Mesh(new THREE.CircleGeometry(0.011, 4), sightMat);
         sight.rotation.x = -Math.PI / 2;
-        sight.position.set(
-          (i * TABLE_LENGTH) / 8,
-          railH + 0.001,
-          sign * (HALF_WIDTH + railT / 2),
-        );
+        sight.rotation.z = Math.PI / 4;
+        sight.position.set(x, railH + 0.002, z);
         this.scene.add(sight);
       }
     }
+    for (const sign of [-1, 1]) {
+      for (const along of [-0.28, 0.28]) {
+        const x = sign * (HALF_LENGTH + railT / 2);
+        const rim = new THREE.Mesh(new THREE.CircleGeometry(0.016, 4), sightRim);
+        rim.rotation.x = -Math.PI / 2;
+        rim.rotation.z = Math.PI / 4;
+        rim.position.set(x, railH + 0.0012, along);
+        this.scene.add(rim);
+        const sight = new THREE.Mesh(new THREE.CircleGeometry(0.011, 4), sightMat);
+        sight.rotation.x = -Math.PI / 2;
+        sight.rotation.z = Math.PI / 4;
+        sight.position.set(x, railH + 0.002, along);
+        this.scene.add(sight);
+      }
+    }
+
+    const mark = new THREE.MeshBasicMaterial({ color: "#e7d7b0" });
+    const head = new THREE.Mesh(new THREE.PlaneGeometry(0.004, TABLE_WIDTH - 0.04), mark);
+    head.rotation.x = -Math.PI / 2;
+    head.position.set(-TABLE_LENGTH / 4, 0.0015, 0);
+    this.scene.add(head);
+    const foot = new THREE.Mesh(new THREE.CircleGeometry(0.008, 16), mark);
+    foot.rotation.x = -Math.PI / 2;
+    foot.position.set(TABLE_LENGTH / 4, 0.0016, 0);
+    this.scene.add(foot);
   }
 
   private buildBalls(): void {
-    const segments = this.quality === "high" ? 48 : 28;
-    const rings = this.quality === "high" ? 32 : 20;
-    const mapWidth = this.quality === "high" ? 1024 : 512;
+    const segments = this.quality === "high" ? 36 : 28;
+    const rings = this.quality === "high" ? 24 : 18;
+    const mapWidth = 256;
     for (let id = 0; id <= 15; id++) {
-      const material = new THREE.MeshPhysicalMaterial({
-        map: makeBallTexture(id, mapWidth),
-        roughness: 0.12,
-        metalness: 0.02,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        envMapIntensity: 1.7,
-      });
+      const material = makeBallMaterial(makeBallTexture(id, mapWidth));
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, segments, rings), material);
       mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      const blob = new THREE.Mesh(
+        new THREE.CircleGeometry(BALL_RADIUS * 1.2, 16),
+        new THREE.MeshBasicMaterial({ color: "#120c09", transparent: true, opacity: 0.38, depthWrite: false, fog: false }),
+      );
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.y = 0.002;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(BALL_RADIUS * 1.42, BALL_RADIUS * 1.58, 28),
+        new THREE.MeshBasicMaterial({ color: "#f4efe4", side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.003;
+      ring.visible = false;
+      this.scene.add(blob);
+      this.scene.add(ring);
       this.scene.add(mesh);
-      this.balls.set(id, { mesh, drop: 0, oriented: false });
+      this.balls.set(id, { mesh, blob, ring, drop: 0, oriented: false });
     }
   }
 
@@ -431,7 +542,6 @@ export class PoolScene {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(width, height, false);
-    this.pixels.resize(width, height);
     this.frameView(false);
   }
 
@@ -445,17 +555,18 @@ export class PoolScene {
     const height = this.canvas.clientHeight || window.innerHeight;
     const key = [width, height, this.insets.top, this.insets.right, this.insets.bottom, this.insets.left].join(",");
     if (this.frame && this.topKey === key && this.canvas.dataset.camera === "top") {
+      this.camera.clearViewOffset();
       this.lampFixture.visible = false;
       this.lampLight.position.set(0, 2.25, 0);
       this.lampLight.target.position.set(0, 0, 0);
       return;
     }
+    this.camera.clearViewOffset();
     const frame = fitTopCamera(this.camera, { width, height }, this.insets);
     this.lampFixture.visible = false;
     this.lampLight.position.set(0, 2.25, 0);
     this.lampLight.target.position.set(0, 0, 0);
     frame.lampClear = true;
-    this.camera.clearViewOffset();
     this.frame = frame;
     this.topKey = key;
     this.pose = null;
@@ -489,6 +600,7 @@ export class PoolScene {
   }
 
   sync(state: TableState, view: ViewState, dt: number): void {
+    this.lastTable = state;
     if (view.cameraMode === "top") {
       this.applyTopCamera();
     } else if (view.aimLocked && this.pose) {
@@ -497,17 +609,38 @@ export class PoolScene {
       this.applyBehindCamera(state, view, dt);
     }
 
+    if (this.facedMode !== view.cameraMode || (this.wasShot && !view.shotActive)) {
+      for (const viewBall of this.balls.values()) viewBall.oriented = false;
+      this.facedMode = view.cameraMode;
+    }
+    this.wasShot = view.shotActive;
+
     for (const ball of state.balls) {
       const viewBall = this.balls.get(ball.id);
       if (!viewBall) continue;
       if (ball.pocketed) {
         viewBall.drop = Math.min(1, viewBall.drop + dt * 2.4);
-        viewBall.mesh.position.set(ball.x, BALL_RADIUS - viewBall.drop * 0.16, ball.y);
-        viewBall.mesh.visible = viewBall.drop < 1;
+        const y = BALL_RADIUS - viewBall.drop * 0.16;
+        viewBall.mesh.position.set(ball.x, y, ball.y);
+        const shown = viewBall.drop < 1;
+        viewBall.mesh.visible = shown;
+        viewBall.blob.visible = shown;
+        viewBall.ring.visible = false;
+        viewBall.blob.position.set(ball.x, 0.002, ball.y);
       } else {
         viewBall.drop = 0;
         viewBall.mesh.visible = true;
+        viewBall.blob.visible = true;
         viewBall.mesh.position.set(ball.x, BALL_RADIUS, ball.y);
+        viewBall.blob.position.set(ball.x, 0.002, ball.y);
+        viewBall.ring.position.set(ball.x, 0.003, ball.y);
+        const marked = view.markLegal && view.legalIds.includes(ball.id);
+        const targeted = view.guide?.targetId === ball.id;
+        viewBall.ring.visible = marked || targeted;
+        const ringMat = viewBall.ring.material;
+        if (ringMat instanceof THREE.MeshBasicMaterial) {
+          ringMat.color.set(targeted && view.guide && !view.guide.legal ? "#ff8a6a" : "#f4efe4");
+        }
         if (!viewBall.oriented) {
           this.faceNumberToCamera(viewBall.mesh);
           viewBall.oriented = true;
@@ -526,30 +659,59 @@ export class PoolScene {
       this.cue.visible = false;
     }
 
-    if (cue && view.showAim && !cue.pocketed) {
+    if (cue && view.showAim && !cue.pocketed && view.guide) {
+      const guide = view.guide;
+      const dx = guide.endX - cue.x;
+      const dy = guide.endY - cue.y;
+      const full = Math.hypot(dx, dy);
+      const start = BALL_RADIUS * 1.55;
+      const length = Math.max(0.02, full - start);
+      const dirX = full > 1e-6 ? dx / full : Math.cos(view.aimAngle);
+      const dirY = full > 1e-6 ? dy / full : Math.sin(view.aimAngle);
+      const mid = start + length * 0.5;
       this.aimLine.visible = true;
-      const length = 0.55;
-      this.aimLine.position.set(
-        cue.x + Math.cos(view.aimAngle) * length * 0.5,
-        BALL_RADIUS + 0.006,
-        cue.y + Math.sin(view.aimAngle) * length * 0.5,
-      );
-      this.aimLine.rotation.set(-Math.PI / 2, 0, -view.aimAngle);
-      this.aimLine.scale.set(length, 1, 1);
+      this.aimLine.position.set(cue.x + dirX * mid, BALL_RADIUS + 0.004, cue.y + dirY * mid);
+      this.aimLine.rotation.set(-Math.PI / 2, 0, -Math.atan2(dirY, dirX));
+      this.aimLine.scale.set(length, guide.legal ? 1 : 0.7, 1);
+      const lineMat = this.aimLine.material;
+      if (lineMat instanceof THREE.MeshBasicMaterial) {
+        lineMat.color.set(guide.legal ? "#fff6d2" : "#ff8a6a");
+        lineMat.map = guide.legal ? null : this.aimDash;
+        lineMat.needsUpdate = true;
+        this.aimDash.repeat.set(Math.max(2, length / 0.08), 1);
+      }
+      const hitBall = guide.kind === "ball";
+      this.ghostRing.visible = hitBall;
+      if (hitBall) this.ghostRing.position.set(guide.endX, 0.004, guide.endY);
+      this.objectLine.visible = hitBall;
+      if (hitBall && guide.targetId !== null) {
+        const target = state.balls.find((ball) => ball.id === guide.targetId);
+        if (target) {
+          const shotLength = 0.34;
+          this.objectLine.position.set(
+            target.x + guide.objectX * (BALL_RADIUS + shotLength * 0.5),
+            BALL_RADIUS + 0.004,
+            target.y + guide.objectY * (BALL_RADIUS + shotLength * 0.5),
+          );
+          this.objectLine.rotation.set(-Math.PI / 2, 0, -Math.atan2(guide.objectY, guide.objectX));
+          this.objectLine.scale.set(shotLength, 1, 1);
+        }
+      }
     } else {
       this.aimLine.visible = false;
+      this.objectLine.visible = false;
+      this.ghostRing.visible = false;
     }
 
     this.ghost.visible = view.ghost !== null;
     if (view.ghost) this.ghost.position.set(view.ghost.x, BALL_RADIUS, view.ghost.y);
 
     this.bar.update(dt, view.cameraMode, view.reducedMotion);
+    if (view.shotActive) this.lampFixture.visible = false;
     this.drawPaths(view.paths);
-    const pixels = this.pixels.pixelSize;
-    snapCameraToPixels(this.camera, pixels.width, pixels.height);
-    this.pathGroup.visible = false;
-    this.pixels.render(this.renderer, this.scene, this.camera);
-    this.pathGroup.visible = true;
+    this.camera.layers.set(0);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.scene, this.camera);
     this.renderer.autoClear = false;
     this.renderer.clearDepth();
     this.renderer.render(this.overlay, this.camera);
@@ -580,6 +742,7 @@ export class PoolScene {
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();
     this.shiftIntoPlayfield(width, height);
+    this.keepCueInFreeArea(state, width, height);
     this.placeBehindLamp(width, height, portrait);
     this.markBehindFrame(width, height, view);
   }
@@ -600,6 +763,7 @@ export class PoolScene {
     this.camera.updateMatrixWorld(true);
     this.camera.updateProjectionMatrix();
     this.shiftIntoPlayfield(width, height);
+    if (this.lastTable) this.keepCueInFreeArea(this.lastTable, width, height);
     this.placeBehindLamp(width, height, portrait);
     this.canvas.dataset.camera = "behind";
   }
@@ -669,13 +833,69 @@ export class PoolScene {
   private shiftIntoPlayfield(width: number, height: number): void {
     const freeCx = this.insets.left + (width - this.insets.left - this.insets.right) / 2;
     const freeCy = this.insets.top + (height - this.insets.top - this.insets.bottom) / 2;
-    const offsetX = width / 2 - freeCx;
-    const offsetY = height / 2 - freeCy;
-    if (Math.abs(offsetX) < 0.5 && Math.abs(offsetY) < 0.5) {
+    this.viewOffsetX = width / 2 - freeCx;
+    this.viewOffsetY = height / 2 - freeCy;
+    this.applyViewOffset(width, height);
+  }
+
+  private applyViewOffset(width: number, height: number): void {
+    if (Math.abs(this.viewOffsetX) < 0.5 && Math.abs(this.viewOffsetY) < 0.5) {
       this.camera.clearViewOffset();
+      this.camera.updateProjectionMatrix();
       return;
     }
-    this.camera.setViewOffset(width, height, offsetX, offsetY, width, height);
+    this.camera.setViewOffset(width, height, this.viewOffsetX, this.viewOffsetY, width, height);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * The behind seat stays put and keeps looking along the aim. Slide the view
+   * only far enough to keep the cue ball clear of the scoreboard and controls.
+   * Chasing every ball would pull the cue off a narrow phone screen.
+   * A larger X offset moves the picture left. A larger Y offset moves it up.
+   */
+  private keepCueInFreeArea(state: TableState, width: number, height: number): void {
+    const cue = state.balls.find((ball) => ball.id === 0 && !ball.pocketed);
+    if (!cue) return;
+    const top = this.insets.top + 8;
+    const bottom = height - this.insets.bottom - 8;
+    const left = this.insets.left + 8;
+    const right = width - this.insets.right - 8;
+    if (bottom - top < 80 || right - left < 80) return;
+    const pad = Math.max(22, Math.min(width, height) * 0.045);
+    for (let pass = 0; pass < 4; pass++) {
+      const point = new THREE.Vector3(cue.x, BALL_RADIUS, cue.y).project(this.camera);
+      if (point.z < -1 || point.z > 1) return;
+      const x = (point.x * 0.5 + 0.5) * width;
+      const y = (-point.y * 0.5 + 0.5) * height;
+      let shiftX = 0;
+      let shiftY = 0;
+      if (x - pad < left) shiftX = left - (x - pad);
+      else if (x + pad > right) shiftX = right - (x + pad);
+      if (y + pad > bottom) shiftY = bottom - (y + pad);
+      else if (y - pad < top) shiftY = top - (y - pad);
+      shiftX = Math.max(-160, Math.min(160, shiftX));
+      shiftY = Math.max(-160, Math.min(160, shiftY));
+      if (Math.abs(shiftX) < 1 && Math.abs(shiftY) < 1) {
+        // Cue is clear. Lift a ball that sits under the controls, but only
+        // while the cue ball stays inside the free area.
+        let lowest = -Infinity;
+        for (const ball of state.balls) {
+          if (ball.pocketed) continue;
+          const ballPoint = new THREE.Vector3(ball.x, BALL_RADIUS, ball.y).project(this.camera);
+          if (ballPoint.z < -1 || ballPoint.z > 1) continue;
+          const by = (-ballPoint.y * 0.5 + 0.5) * height;
+          lowest = Math.max(lowest, by + pad);
+        }
+        if (lowest <= bottom) return;
+        const cueRoom = bottom - pad - y;
+        shiftY = -Math.min(lowest - bottom, Math.max(0, cueRoom), 80);
+        if (Math.abs(shiftY) < 1) return;
+      }
+      this.viewOffsetX -= shiftX;
+      this.viewOffsetY += shiftY;
+      this.applyViewOffset(width, height);
+    }
   }
 
   /** Turn the ball so one number circle faces the camera at the start of a rack. */

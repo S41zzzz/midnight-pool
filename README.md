@@ -41,11 +41,11 @@ Player versus computer is the default. Solo practice stays in the Mode menu. Eas
 
 The camera button switches between two views, and the choice is remembered. Behind ball is the default: a low seat behind the cue ball that looks along the aim and turns as the aim changes. After the hit it eases back a little to follow the play, then settles behind the cue ball again. The computer's turn uses the same seat along the computer's aim. Top view looks straight down, shows the whole table as large as the free space allows, and lays the long side along the longer screen direction. The lamp is hidden in the top view. The top view does not move. If the system asks for reduced motion, the game starts in the top view. While you drag to aim in the behind-ball view, the camera holds still so the cloth stays under your finger. The last ball still finishes in slow motion, without moving the camera to another seat.
 
-The table is drawn in chunky pixels with a brighter green cloth. The aim line is drawn afterwards so it stays sharp. Behind the ball, the far end of the room is a dim bar with shelves, unlabelled bottles, and people walking past. Top view keeps the cloth clear and shows only drinks on the outer rail and passing shadows. Reduced motion leaves the people still.
+The table keeps a retro pixel feel with finer detail: wood grain, bevelled rails, diamond sights, leather pocket rims, and a worn green cloth with a head string and a foot spot. Balls are drawn at full resolution with saturated colours, a white cap on every stripe, a numbered spot, a highlight, and a soft shadow, so solids, stripes, and the 8 stay readable in both views. The aim guide runs from the cue ball to the first ball it will touch, or to the cushion if the aim misses, and marks the contact with a ghost ring and a short line for the object ball. A dashed coral line means that ball is not a legal target. Behind the ball, the room is a dim bar on all four walls: panelled wood, shelves, a counter with taps and stools, framed pictures, a neon glass mark, glasses and bottles on the side tables, and people with drinks. Top view keeps the cloth clear and shows soft shadows on the floor around the table. Reduced motion leaves the people still.
 
-Sound starts after Play, or after the first tap if the title screen is already gone. Music, bar noise, and game sounds each have a remembered switch. Both the lounge music and the bar noise are generated in the browser, stay quieter than the ball sounds, fade in, and pause while the tab is hidden.
+Sound starts after Play, or after the first tap if the title screen is already gone. Music, bar noise, and game sounds each have a remembered switch. The lounge music and the bar murmur are generated in the browser, sit under the ball sounds, fade in, and pause while the tab is hidden.
 
-On a phone held upright, the long side of the table runs up the screen. Rendering drops to a lower pixel ratio and a smaller shadow map on a coarse pointer or a narrow window.
+On a phone held upright, the long side of the table runs up the screen. A coarse pointer or a narrow window uses a smaller shadow map and slightly simpler ball meshes. The pixel ratio still follows the screen, capped at 2.
 
 ## 8-ball
 
@@ -60,7 +60,7 @@ Player versus computer uses two-player 8-ball. Solo practice uses the same fouls
 7. Pockets are not called.
 8. Rematch keeps the session rack count and gives the break to the other player.
 
-The scoreboard shows both names, whose turn it is, each group, and which numbered balls are still up. Solids are plain discs and stripes are banded, and each icon also carries its number. The same rules are in the Rules panel.
+The scoreboard shows both names, whose turn it is, each group, and small numbered ball icons. While the table is open, the icons are the balls still up. After the groups are set, each side shows its own balls. Solids are plain discs and stripes are banded. The same rules are in the Rules panel.
 
 ## How the computer decides
 
@@ -130,7 +130,7 @@ Unit tests cover energy, momentum, slide-to-roll, draw, follow, english off a ra
 ```text
 src/physics/     Cloth motion, collisions, pockets, rack, prediction
 src/game/        8-ball rules, computer opponent, turn timing, seeded random
-src/render/      Three.js table, pixel pass, bar room, generated textures, camera
+src/render/      Three.js table, bar room, generated textures, camera
 src/audio/       Synthesized collision sounds, lounge music, and bar noise
 src/ui/          Scoreboard
 src/main.ts      Input, shot loop, overlay
@@ -138,7 +138,7 @@ tests/           Headless physics and rules tests
 e2e/             Browser tests
 ```
 
-Textures, ball numbers, music, and sounds are generated in code. The interface uses Pixelify Sans, licensed under the SIL Open Font License. The licence is in `public/fonts/OFL.txt`. There are no accounts or analytics.
+Textures, ball numbers, the bar, music, and sounds are generated in code. The lounge tune and the bar murmur are original to this project. The interface uses Pixelify Sans, licensed under the SIL Open Font License. The licence is in `public/fonts/OFL.txt`. There are no accounts or analytics.
 
 ## Known limits
 
@@ -146,7 +146,7 @@ Textures, ball numbers, music, and sounds are generated in code. The interface u
 - Cushion contact is treated as happening at ball-centre height. Sidespin changes the rebound; follow and draw into a rail are only approximate.
 - A free ball with english does not curve. The curve shows up when the ball meets a rail.
 - Pocket mouths and jaws are simplified circles and gaps, not the exact rubber profile of a tournament table.
-- Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again. On a phone the pixel balls are small, so the colour and the stripe band matter more than the number.
+- Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again. On a phone the balls are small, so the colour and the stripe band matter more than the number.
 - On a short landscape screen the menu scrolls to reach Restart and Close.
 - The physics view predicts with the same stepper, sampled along the path. It is a guide for the shot you are lining up, not a second rules engine.
 - On a slow frame the game catches up in fixed steps, capped so a background tab does not jump minutes ahead.
@@ -155,7 +155,6 @@ Textures, ball numbers, music, and sounds are generated in code. The interface u
 
 Small additions that fit in a day each:
 
-- Show the ghost-ball contact point on the aim line.
 - Add a shot clock and a personal best for clearing the rack.
 - Let the player choose solids or stripes when both groups drop on the open table.
 - Model the cushion contact above centre, so follow and draw change a rail rebound.

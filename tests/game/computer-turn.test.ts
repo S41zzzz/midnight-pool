@@ -8,6 +8,7 @@ import {
 } from "../../src/game/ai";
 import {
   COMPUTER_LINE_MS,
+  COMPUTER_PRACTICE_MS,
   COMPUTER_SHOT_DEADLINE_MS,
   advanceComputerTurn,
   rememberPlanLate,
@@ -71,9 +72,9 @@ describe("computer turn", () => {
     expect(turn.plan).toEqual(plan);
     expect(turn.phase).toBe("line");
 
-    turn = advanceComputerTurn(turn, 800);
+    turn = advanceComputerTurn(turn, 420 + COMPUTER_LINE_MS);
     expect(turn.phase).toBe("practice");
-    turn = advanceComputerTurn(turn, 1400);
+    turn = advanceComputerTurn(turn, 420 + COMPUTER_LINE_MS + COMPUTER_PRACTICE_MS);
     expect(turn.phase).toBe("strike");
     expect(turn.plan?.shot.speed).toBe(2.4);
   });
@@ -144,7 +145,7 @@ describe("computer turn", () => {
     let turn = startComputerTurn(0, false);
     turn = storePlan(turn, plan);
     turn = advanceComputerTurn(turn, 420);
-    turn = advanceComputerTurn(turn, 800);
+    turn = advanceComputerTurn(turn, 420 + COMPUTER_LINE_MS);
     expect(turn.phase).toBe("practice");
     turn = advanceComputerTurn(turn, COMPUTER_SHOT_DEADLINE_MS);
     expect(turn.phase).toBe("strike");

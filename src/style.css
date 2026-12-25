@@ -45,7 +45,6 @@ body {
   width: 100%;
   height: 100%;
   touch-action: none;
-  image-rendering: pixelated;
 }
 
 .topbar,
@@ -65,9 +64,22 @@ body {
   right: 0;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding: max(8px, env(safe-area-inset-top)) 60px 0;
+  align-items: stretch;
+  gap: 0;
+  padding: max(8px, env(safe-area-inset-top)) 8px 0;
   pointer-events: none;
+}
+
+.hud-cluster {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  pointer-events: none;
+  background: var(--panel);
+}
+
+.hud-cluster .scoreboard {
+  background: transparent;
 }
 
 .scoreboard,
@@ -81,11 +93,11 @@ body {
 }
 
 #menu-toggle {
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top));
-  right: 8px;
   min-width: 44px;
   min-height: 44px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: var(--panel);
 }
 
 .scoreboard {
@@ -93,10 +105,22 @@ body {
   grid-template-columns: 1fr auto 1fr;
   gap: 2px 10px;
   align-items: center;
-  width: min(520px, 100%);
+  width: min(560px, calc(100% - 56px));
   padding: 4px 8px;
   background: var(--panel);
   pointer-events: none;
+}
+
+.score-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.open-balls {
+  justify-content: center;
+  max-width: 168px;
 }
 
 .score-side[data-player="1"] {
@@ -136,24 +160,25 @@ body {
 }
 
 .ball-icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.55rem;
+  font-size: 0.5rem;
   color: #1a120c;
-  background: #f0c431;
-}
-
-.ball-icon.stripe {
-  background: linear-gradient(#f4efe6 0 28%, #f0c431 28% 72%, #f4efe6 72%);
+  background: #f0c020;
+  box-shadow: inset -1px -1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .ball-icon.eight {
   background: #141414;
   color: #f4efe6;
+}
+
+.score-count {
+  display: none;
 }
 
 .ball-icon.down {
@@ -213,6 +238,37 @@ body {
 #power {
   width: 100%;
   min-height: 44px;
+  appearance: none;
+  background: transparent;
+}
+
+#power::-webkit-slider-runnable-track {
+  height: 10px;
+  background: #2a1c12;
+  border: 2px solid #d7a15a;
+}
+
+#power::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 22px;
+  margin-top: -8px;
+  background: #f0d7a0;
+  border: 2px solid #5a3a16;
+}
+
+#power::-moz-range-track {
+  height: 10px;
+  background: #2a1c12;
+  border: 2px solid #d7a15a;
+}
+
+#power::-moz-range-thumb {
+  width: 14px;
+  height: 22px;
+  background: #f0d7a0;
+  border: 2px solid #5a3a16;
+  border-radius: 0;
 }
 
 .shot-row {
@@ -348,22 +404,35 @@ h1 {
   border-radius: 50%;
 }
 
+@media (max-width: 520px) {
+  .controls {
+    padding-top: 4px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+
+  .shot-block {
+    padding: 4px 8px 6px;
+  }
+
+  #power {
+    min-height: 36px;
+  }
+}
+
 @media (max-width: 520px), (max-height: 520px) {
-  .score-count,
-  .rack-score,
-  .ball-empty,
-  .score-name [data-group] {
+  .rack-score {
     display: none;
   }
 
   .scoreboard {
-    width: min(240px, calc(100% - 8px));
+    width: min(300px, calc(100% - 56px));
     gap: 2px 6px;
+    padding: 2px 6px;
   }
 
-  .topbar {
-    padding-right: 76px;
-    padding-left: 8px;
+  .score-name,
+  .score-turn {
+    font-size: 0.68rem;
   }
 
   .status-stack {
@@ -371,15 +440,37 @@ h1 {
   }
 
   .ball-icon {
-    width: 14px;
-    height: 14px;
+    width: 11px;
+    height: 11px;
+    font-size: 0.42rem;
+  }
+
+  .open-balls {
+    max-width: 120px;
   }
 }
 
 @media (max-height: 520px) {
-  .controls {
+  .scoreboard {
+    width: min(520px, calc(100% - 56px));
+  }
+
+  .topbar {
     padding-top: 4px;
-    padding-bottom: 4px;
+  }
+
+  .status-stack {
+    top: 48px;
+  }
+
+  .status {
+    padding: 2px 6px;
+    font-size: 0.72rem;
+  }
+
+  .controls {
+    padding-top: 2px;
+    padding-bottom: 2px;
   }
 
   .shot-block {
@@ -388,7 +479,17 @@ h1 {
     grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 8px;
-    padding: 4px 8px;
+    padding: 2px 8px;
+  }
+
+  #power {
+    min-height: 32px;
+  }
+
+  .shot-row button,
+  #camera-toggle,
+  #menu-toggle {
+    min-height: 36px;
   }
 
   .shot-block label {
@@ -397,7 +498,7 @@ h1 {
 
   #power {
     grid-column: 2;
-    min-height: 36px;
+    min-height: 32px;
   }
 
   .shot-row {
@@ -405,7 +506,7 @@ h1 {
   }
 
   button {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .menu-panel,

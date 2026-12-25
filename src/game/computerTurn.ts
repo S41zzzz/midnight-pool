@@ -1,7 +1,7 @@
 import type { PlannedShot } from "./ai";
 
 export const COMPUTER_THINK_MS = 420;
-export const COMPUTER_LINE_MS = 360;
+export const COMPUTER_LINE_MS = 1100;
 export const COMPUTER_PRACTICE_MS = 480;
 export const COMPUTER_SHOT_DEADLINE_MS = 6000;
 
