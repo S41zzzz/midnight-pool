@@ -319,6 +319,24 @@ function startGame(): void {
     physicsPanelNode.textContent = lines.join("  ·  ");
   };
 
+  const cuePreviewLine = () => `Cue ${formatFixed(powerSpeed(), 2)} m/s, ${cueSpinLabel()}`;
+
+  /** Fill the panel immediately so it has height before the next physics preview. */
+  const showPhysicsReadout = () => {
+    if (!physicsOn) {
+      paths = [];
+      physicsPanelNode.textContent = "";
+      return;
+    }
+    if (shotActive) return;
+    if (match.ballInHand !== "none") {
+      paths = [];
+      writeReadout(["Place the cue ball to preview the shot"]);
+      return;
+    }
+    if (!physicsPanelNode.textContent) writeReadout([cuePreviewLine()]);
+  };
+
   const updatePrediction = () => {
     if (!physicsOn) {
       paths = [];
@@ -341,6 +359,8 @@ function startGame(): void {
       writeReadout(["Place the cue ball to preview the shot"]);
       return;
     }
+    // Keep a cue line on screen while the path preview is still computing.
+    if (!physicsPanelNode.textContent) writeReadout([cuePreviewLine()]);
     if (!predictionDirty) return;
     predictionDirty = false;
     const copy = cloneState(table);
@@ -481,8 +501,11 @@ function startGame(): void {
     const step = () => {
       cpuPump = 0;
       if (!cpuBusy() || shotActive) return;
-      tickComputer(performance.now());
-      if (cpuBusy() && !shotActive) cpuPump = window.setTimeout(step, 32);
+      try {
+        tickComputer(performance.now());
+      } finally {
+        if (cpuBusy() && !shotActive) cpuPump = window.setTimeout(step, 32);
+      }
     };
     cpuPump = window.setTimeout(step, 32);
   };
@@ -722,6 +745,7 @@ function startGame(): void {
     physicsNode.setAttribute("aria-pressed", String(physicsOn));
     physicsPanelNode.hidden = !physicsOn;
     predictionDirty = true;
+    showPhysicsReadout();
   });
 
   cameraNode.addEventListener("click", () => {
@@ -926,6 +950,7 @@ function startGame(): void {
     const rawDt = Math.min(0.25, (now - lastTime) / 1000);
     lastTime = now;
     tickComputer(performance.now());
+    if (cpuBusy() && !shotActive) scheduleComputerPump();
     const finalBall = objectBallsLeft() <= 1 && shotActive;
     const timeScale = finalBall && !reducedMotion ? 0.38 : 1;
     accumulator += rawDt * timeScale;
