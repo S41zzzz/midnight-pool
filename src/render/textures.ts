@@ -21,78 +21,78 @@ export const BALL_COLORS: Record<number, string> = {
 function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
-  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }
 
-/** Deep oxblood cloth with a fine weave, slight wear, and a quiet diamond border. */
+/** Oxblood wool baize with a fine weave, soft nap, and a quiet edge. */
 export function makeClothTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 512;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#2c0c14";
-  ctx.fillRect(0, 0, 512, 256);
-  for (let y = 0; y < 256; y++) {
-    for (let x = 0; x < 512; x++) {
-      const edge = x < 22 || y < 18 || x > 489 || y > 237;
-      const weave = ((x + y) & 3) === 0;
-      if (edge) {
-        const diamond = ((x >> 2) + (y >> 2)) & 1;
-        ctx.fillStyle = diamond ? "#22080e" : "#280a12";
-        ctx.fillRect(x, y, 1, 1);
-      } else if (weave) {
-        ctx.fillStyle = "#341018";
-        ctx.fillRect(x, y, 1, 1);
-      } else if (((x * 5 + y * 3) & 31) === 0) {
-        ctx.fillStyle = "#240a10";
-        ctx.fillRect(x, y, 1, 1);
-      }
+  ctx.fillStyle = "#1c080e";
+  ctx.fillRect(0, 0, 1024, 512);
+  const image = ctx.getImageData(0, 0, 1024, 512);
+  const data = image.data;
+  for (let y = 0; y < 512; y++) {
+    for (let x = 0; x < 1024; x++) {
+      const i = (y * 1024 + x) * 4;
+      const weave = ((x + y) & 3) === 0 ? 4 : 0;
+      const nap = ((x * 5 + y * 3) & 11) === 0 ? 3 : 0;
+      const edge = x < 36 || y < 28 || x > 987 || y > 483 ? -4 : 0;
+      data[i] = Math.max(0, Math.min(255, 34 + weave + nap + edge));
+      data[i + 1] = Math.max(0, Math.min(255, 7 + (weave >> 1) + edge));
+      data[i + 2] = Math.max(0, Math.min(255, 12 + (nap >> 1) + edge));
     }
   }
-  // Soft wear along the head-string and the usual break lane.
-  const wear = ctx.createRadialGradient(256, 128, 20, 256, 128, 180);
-  wear.addColorStop(0, "rgba(120, 48, 58, 0.12)");
-  wear.addColorStop(1, "rgba(28, 8, 12, 0)");
+  ctx.putImageData(image, 0, 0);
+  const wear = ctx.createRadialGradient(512, 256, 40, 512, 256, 360);
+  wear.addColorStop(0, "rgba(92, 36, 44, 0.16)");
+  wear.addColorStop(1, "rgba(24, 8, 12, 0)");
   ctx.fillStyle = wear;
-  ctx.fillRect(0, 0, 512, 256);
-  return canvasTexture(canvas);
+  ctx.fillRect(0, 0, 1024, 512);
+  const texture = canvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 1);
+  return texture;
 }
 
-/** Near-black rail with a faint grain. The colour lives in the map so the bevel stays readable. */
+/** Satin black rail with a fine grain. */
 export function makeWoodTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
+  canvas.width = 1024;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
   const base = ctx.createLinearGradient(0, 0, 0, 256);
-  base.addColorStop(0, "#1c1618");
-  base.addColorStop(0.45, "#141012");
-  base.addColorStop(1, "#0e0c0d");
+  base.addColorStop(0, "#121012");
+  base.addColorStop(0.45, "#0c0a0b");
+  base.addColorStop(1, "#080708");
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillRect(0, 0, 1024, 256);
   for (let y = 0; y < 256; y++) {
     const wave = Math.sin(y * 0.11) * 10 + Math.sin(y * 0.37) * 4;
-    const dark = y % 9 === 0;
-    ctx.strokeStyle = dark ? "rgba(0, 0, 0, 0.45)" : "rgba(48, 36, 38, 0.28)";
-    ctx.lineWidth = dark ? 1.4 : 1;
+    const dark = y % 11 === 0;
+    ctx.strokeStyle = dark ? "rgba(0, 0, 0, 0.35)" : "rgba(42, 34, 36, 0.22)";
+    ctx.lineWidth = dark ? 1.2 : 0.8;
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.bezierCurveTo(140, y + wave, 320, y - wave, 512, y + wave * 0.35);
+    ctx.bezierCurveTo(280, y + wave, 640, y - wave, 1024, y + wave * 0.35);
     ctx.stroke();
   }
-  for (let i = 0; i < 18; i++) {
-    ctx.strokeStyle = "rgba(120, 96, 72, 0.10)";
+  for (let i = 0; i < 22; i++) {
+    ctx.strokeStyle = "rgba(150, 124, 96, 0.08)";
     ctx.beginPath();
-    const y = 12 + i * 13;
+    const y = 8 + i * 11;
     ctx.moveTo(0, y);
-    ctx.bezierCurveTo(160, y + 6, 340, y - 5, 512, y + 2);
+    ctx.bezierCurveTo(320, y + 5, 700, y - 4, 1024, y + 2);
     ctx.stroke();
   }
   const texture = canvasTexture(canvas);
@@ -126,7 +126,7 @@ function drawNumberBadge(
  * The square highlight and lower shade are added on the sphere, so they stay
  * put while the ball rolls.
  */
-export function makeBallTexture(id: number, width = 256): THREE.CanvasTexture {
+export function makeBallTexture(id: number, width = 512): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = width / 2;
@@ -161,53 +161,20 @@ export function makeBallTexture(id: number, width = 256): THREE.CanvasTexture {
     drawNumberBadge(ctx, width * 0.75, height * 0.5, String(id), badge);
   }
 
-  const texture = canvasTexture(canvas);
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
-  return texture;
+  return canvasTexture(canvas);
 }
 
-/** Unlit ball with a camera-facing square highlight and a darker underside. */
-export function makeBallMaterial(map: THREE.Texture): THREE.MeshBasicMaterial {
-  const material = new THREE.MeshBasicMaterial({ map, fog: false });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-         varying vec3 vBallNormal;
-         varying vec3 vBallWorld;`,
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-         vBallNormal = normalize(mat3(modelMatrix) * normal);
-         vBallWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-         varying vec3 vBallNormal;
-         varying vec3 vBallWorld;`,
-      )
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-         {
-           vec3 n = normalize(vBallNormal);
-           float shade = smoothstep(-0.72, 0.22, n.y);
-           diffuseColor.rgb *= mix(0.38, 1.0, shade);
-           vec3 viewN = normalize((viewMatrix * vec4(n, 0.0)).xyz);
-           float gloss = smoothstep(0.62, 0.92, viewN.z) * smoothstep(-0.02, 0.28, viewN.y) * smoothstep(0.22, -0.08, viewN.x);
-           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.92), gloss * 0.72);
-           float rim = smoothstep(0.48, 0.06, viewN.z);
-           diffuseColor.rgb *= mix(1.0, 0.48, rim);
-         }`,
-      );
-  };
-  material.customProgramCacheKey = () => "pixel-ball-shade";
-  return material;
+/** Glossy phenolic ball. Colour, stripes, and numbers stay in the map. */
+export function makeBallMaterial(map: THREE.Texture): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    map,
+    roughness: 0.14,
+    metalness: 0.05,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 0.55,
+    fog: false,
+  });
 }
 
 /** Studio environment: a warm lamp and a dim crimson room for the rails to reflect. */

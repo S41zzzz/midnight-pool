@@ -1,6 +1,6 @@
 # Midnight Pool
 
-A pixel-art 3D 8-ball game that runs in the browser. Play the computer or practice solo in a dim bar, with a physics model written for this project rather than taken from an engine.
+A 3D 8-ball game that runs in the browser. Play the computer or practice solo at a lit table in a dark room, with a physics model written for this project rather than taken from an engine.
 
 ![The table before the break](docs/table.jpg)
 
@@ -41,11 +41,11 @@ Player versus computer is the default. Solo practice stays in the Mode menu. Eas
 
 The camera button switches between two views, and the choice is remembered. Behind ball is the default: a low seat behind the cue ball that looks along the aim and turns as the aim changes. After the hit it eases back a little to follow the play, then settles behind the cue ball again. The computer's turn uses the same seat along the computer's aim. Top view looks straight down, shows the whole table as large as the free space allows, and lays the long side along the longer screen direction. The lamp is hidden in the top view. The top view does not move. If the system asks for reduced motion, the game starts in the top view. While you drag to aim in the behind-ball view, the camera holds still so the cloth stays under your finger. The last ball still finishes in slow motion, without moving the camera to another seat.
 
-The table keeps a retro pixel feel with finer detail: black bevelled rails, dark brass diamond sights, bronze pocket trim, and a deep oxblood cloth with a head string and a foot spot. A warm overhead lamp lights the table, and the rest of the room stays dim. Balls are drawn at full resolution with saturated colours, a white cap on every stripe, a numbered spot, a highlight, and a soft shadow, so solids, stripes, and the 8 stay readable in both views. The aim guide runs from the cue ball to the first ball it will touch, or to the cushion if the aim misses, and marks the contact with a ghost ring and a short line for the object ball. A dashed coral line means that ball is not a legal target. Behind the ball, the room is a red-and-black speakeasy: crimson panelling, backlit bottle shelves, a bartender station at the foot of the table, framed pictures, a wall cue rack, dark leather chairs, and painterly figures with a small red accent. Bottles and glasses sit on a shelf, counter, or rack. Top view keeps the cloth clear and shows soft shadows on the floor around the table. Reduced motion leaves the people still.
+The table is a realistic billiard table: oxblood wool baize, satin black rails with a fine brass edge, brass diamond sights, and leather pockets with brass fittings. A warm overhead lamp stays fixed above the table and lights the cloth, rails, and balls, while the room around it stays dark and empty. Balls keep their colours, stripe bands, and numbers, with a glossy finish and a soft contact shadow. The aim guide runs from the cue ball to the first ball it will touch, or to the cushion if the aim misses, and marks the contact with a ghost ring and a short line for the object ball. A dashed coral line means that ball is not a legal target. The cue is a polished black stick with a crimson wrap, brass rings, a cream ferrule, and a chalked tip. Top view hides the lamp fixture so the cloth stays clear.
 
 Sound starts after Play, or after the first tap if the title screen is already gone. Music, bar noise, and game sounds each have a remembered switch. The late-night jazz, with walking bass, brushed drums, and a saxophone lead, and the bar murmur are generated in the browser, sit under the ball sounds, fade in, and pause while the tab is hidden.
 
-On a phone held upright, the long side of the table runs up the screen. A coarse pointer or a narrow window uses a smaller shadow map, slightly simpler ball meshes, and a pixel ratio capped at 1.25. A wide window still follows the screen, capped at 2.
+On a phone held upright, the long side of the table runs up the screen. A coarse pointer or a narrow window uses slightly simpler ball meshes, soft contact shadows, and a pixel ratio capped at 1.25. A wide window still follows the screen, capped at 2, with smooth edges and a soft shadow map.
 
 ## 8-ball
 
@@ -138,7 +138,7 @@ tests/           Headless physics and rules tests
 e2e/             Browser tests
 ```
 
-Textures, ball numbers, the bar, music, and sounds are generated in code. The jazz tune and the bar murmur are original to this project. The interface uses Pixelify Sans, licensed under the SIL Open Font License. The licence is in `public/fonts/OFL.txt`. There are no accounts or analytics. The room follows a red-and-black speakeasy: a tight table lamp, oxblood cloth, a bartender station, and painterly figures. Reference photographs guided the room, the bar, and the crowd; they are not shipped in the game.
+Textures, ball numbers, the room, music, and sounds are generated in code. The jazz tune and the bar murmur are original to this project. The interface uses Dancing Script Bold, licensed under the SIL Open Font License. The licence is in `public/fonts/DancingScript-OFL.txt`. There are no accounts or analytics.
 
 ## Known limits
 
@@ -148,7 +148,7 @@ Textures, ball numbers, the bar, music, and sounds are generated in code. The ja
 - Pocket mouths and jaws are simplified circles and gaps, not the exact rubber profile of a tournament table.
 - Ball numbers are painted on the spheres and turn as the balls roll. After a shot a number can face away from the camera until the ball turns again. On a phone the balls are small, so the colour and the stripe band matter more than the number.
 - On a short landscape screen the top view fits the whole table, so the balls stay small. Stripe bands still show, but the numbers are hard to read.
-- The overhead lamp lights the table. In the behind view the shade often stays hidden so it does not cover the cloth. The bartender station and the painterly crowd stay small and dim behind the rack.
+- The overhead lamp lights the table and stays fixed in the behind view. From the low seat the fixture reads as a slim bar above the far rail. The top view hides the fixture so it does not cover the cloth.
 - On a short landscape screen the menu scrolls to reach Restart and Close.
 - The physics view predicts with the same stepper, sampled along the path. It is a guide for the shot you are lining up, not a second rules engine.
 - On a slow frame the game catches up in fixed steps, capped so a background tab does not jump minutes ahead.

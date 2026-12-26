@@ -1,20 +1,22 @@
 @font-face {
-  font-family: "Pixelify Sans";
-  src: url("/fonts/PixelifySans.ttf") format("truetype");
-  font-weight: 400 700;
+  font-family: "Dancing Script";
+  src: url("/fonts/DancingScript-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
   font-display: swap;
 }
 
 :root {
   color-scheme: dark;
-  --ink: #f3eadc;
-  --muted: #c4b09a;
-  --panel: rgba(10, 8, 10, 0.88);
-  --amber: #c4a070;
+  --ink: #f6efe4;
+  --muted: #d2c0a6;
+  --panel: rgba(8, 6, 8, 0.82);
+  --amber: #d4b483;
   --crimson: #8a2430;
-  --line: rgba(196, 160, 112, 0.42);
-  --focus: #e8d4b0;
-  font-family: "Pixelify Sans", "Courier New", monospace;
+  --line: rgba(212, 180, 131, 0.55);
+  --focus: #f0dcb4;
+  font-family: "Dancing Script", "Snell Roundhand", "Segoe Script", "Apple Chancery", cursive;
+  font-weight: 700;
 }
 
 * {
@@ -29,7 +31,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #080406;
+  background: #050304;
   color: var(--ink);
 }
 
@@ -79,6 +81,10 @@ body {
   pointer-events: none;
   background: var(--panel);
   border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
 }
 
 .hud-cluster .scoreboard {
@@ -96,12 +102,14 @@ body {
 }
 
 #menu-toggle {
-  min-width: 44px;
+  min-width: 52px;
   min-height: 44px;
   flex: 0 0 auto;
   align-self: stretch;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
   color: var(--ink);
 }
 
@@ -110,8 +118,8 @@ body {
   grid-template-columns: 1fr auto 1fr;
   gap: 2px 10px;
   align-items: center;
-  width: min(560px, calc(100% - 56px));
-  padding: 4px 8px;
+  width: min(560px, calc(100% - 64px));
+  padding: 6px 10px;
   background: var(--panel);
   pointer-events: none;
 }
@@ -138,7 +146,8 @@ body {
 .rack-score,
 .spin-readout {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 1.02rem;
+  line-height: 1.15;
   color: var(--ink);
 }
 
@@ -150,7 +159,8 @@ body {
 .rack-score {
   grid-column: 1 / -1;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 0.92rem;
+  color: var(--muted);
 }
 
 .ball-row {
@@ -165,13 +175,15 @@ body {
 }
 
 .ball-icon {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.5rem;
+  font-family: "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: 0.52rem;
   color: #1a120c;
   background: #f0c020;
   box-shadow: inset -1px -1px 0 rgba(0, 0, 0, 0.35);
@@ -193,19 +205,22 @@ body {
 .status-stack {
   left: 50%;
   transform: translateX(-50%);
-  top: 78px;
-  width: min(420px, calc(100% - 24px));
+  top: 86px;
+  width: min(460px, calc(100% - 24px));
   pointer-events: none;
 }
 
 .status {
   margin: 0;
-  padding: 4px 8px;
+  padding: 6px 12px;
   text-align: center;
   background: var(--panel);
   color: var(--ink);
-  font-size: 0.82rem;
+  font-size: 1.05rem;
+  line-height: 1.2;
   border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .status.faded {
@@ -228,17 +243,20 @@ body {
 .spin-block {
   pointer-events: auto;
   background: var(--panel);
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
 }
 
 .shot-block {
-  width: min(420px, 100%);
+  width: min(440px, 100%);
 }
 
 .shot-block label,
 .spin-block label {
-  font-size: 0.75rem;
+  font-size: 0.98rem;
   color: var(--muted);
 }
 
@@ -250,32 +268,36 @@ body {
 }
 
 #power::-webkit-slider-runnable-track {
-  height: 10px;
+  height: 8px;
+  border-radius: 999px;
   background: #1a1014;
-  border: 1px solid #c4a070;
+  border: 1px solid #d4b483;
 }
 
 #power::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 22px;
-  margin-top: -8px;
-  background: #f3eadc;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #f6efe4;
   border: 1px solid #8a2430;
+  box-shadow: 0 0 0 3px rgba(138, 36, 48, 0.28);
 }
 
 #power::-moz-range-track {
-  height: 10px;
+  height: 8px;
+  border-radius: 999px;
   background: #1a1014;
-  border: 1px solid #c4a070;
+  border: 1px solid #d4b483;
 }
 
 #power::-moz-range-thumb {
-  width: 14px;
-  height: 22px;
-  background: #f3eadc;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f6efe4;
   border: 1px solid #8a2430;
-  border-radius: 0;
 }
 
 .shot-row {
@@ -290,28 +312,30 @@ select {
 }
 
 select {
-  min-height: 36px;
-  padding: 0 8px;
-  background: #161214;
+  min-height: 40px;
+  padding: 0 10px;
+  background: #120e10;
   color: var(--ink);
   border: 1px solid var(--line);
+  border-radius: 8px;
 }
 
 button {
   min-height: 44px;
   min-width: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: #161214;
+  padding: 0 14px;
+  background: #141012;
   color: var(--ink);
   cursor: pointer;
   border: 1px solid var(--line);
+  border-radius: 999px;
 }
 
 button[aria-pressed="true"],
-#shoot {
+#shoot,
+#play {
   background: #6e1c28;
-  border-color: #c4a070;
+  border-color: #d4b483;
 }
 
 button:disabled {
@@ -340,12 +364,14 @@ select:focus-visible,
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(360px, calc(100% - 24px));
+  width: min(380px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   overflow: auto;
-  padding: 14px;
-  background: #100c0e;
+  padding: 18px;
+  background: rgba(10, 8, 10, 0.94);
   border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -363,7 +389,7 @@ select:focus-visible,
 
 .physics-hud {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 
@@ -373,27 +399,39 @@ select:focus-visible,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  background: rgba(8, 4, 6, 0.78);
+  gap: 14px;
+  background: rgba(5, 3, 4, 0.72);
   z-index: 4;
 }
 
 .eyebrow {
   margin: 0;
   color: var(--amber);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  font-size: 1.15rem;
 }
 
 h1,
 h2 {
   margin: 0;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 h1 {
-  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-size: clamp(2.8rem, 8vw, 4.6rem);
+  line-height: 0.95;
+  color: #f7efe2;
+  text-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+h2 {
+  font-size: 1.8rem;
+}
+
+.rules-panel li,
+.result-panel p {
+  font-size: 1.02rem;
+  line-height: 1.25;
 }
 
 .sr-only {
@@ -430,7 +468,7 @@ h1 {
   }
 
   .shot-block {
-    padding: 4px 8px 6px;
+    padding: 6px 8px 8px;
   }
 
   #power {
@@ -444,24 +482,29 @@ h1 {
   }
 
   .scoreboard {
-    width: min(300px, calc(100% - 56px));
+    width: min(320px, calc(100% - 60px));
     gap: 2px 6px;
-    padding: 2px 6px;
+    padding: 4px 6px;
   }
 
   .score-name,
   .score-turn {
-    font-size: 0.68rem;
+    font-size: 0.92rem;
   }
 
   .status-stack {
-    top: 64px;
+    top: 70px;
+  }
+
+  .status {
+    font-size: 0.95rem;
+    padding: 4px 10px;
   }
 
   .ball-icon {
-    width: 11px;
-    height: 11px;
-    font-size: 0.42rem;
+    width: 12px;
+    height: 12px;
+    font-size: 0.44rem;
   }
 
   .open-balls {
@@ -471,7 +514,7 @@ h1 {
 
 @media (max-height: 520px) {
   .scoreboard {
-    width: min(520px, calc(100% - 56px));
+    width: min(540px, calc(100% - 60px));
   }
 
   .topbar {
@@ -479,12 +522,12 @@ h1 {
   }
 
   .status-stack {
-    top: 48px;
+    top: 52px;
   }
 
   .status {
-    padding: 2px 6px;
-    font-size: 0.72rem;
+    padding: 3px 8px;
+    font-size: 0.9rem;
   }
 
   .controls {
@@ -493,12 +536,12 @@ h1 {
   }
 
   .shot-block {
-    width: min(640px, 100%);
+    width: min(680px, 100%);
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 8px;
-    padding: 2px 8px;
+    padding: 4px 10px;
   }
 
   #power {
@@ -535,7 +578,7 @@ h1 {
     transform: translateX(-50%);
     max-height: calc(100% - 16px);
     gap: 4px;
-    padding: 8px;
+    padding: 10px;
   }
 
   .menu-panel button,
