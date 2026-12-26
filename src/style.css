@@ -7,11 +7,13 @@
 
 :root {
   color-scheme: dark;
-  --ink: #f4efe6;
-  --muted: #d7c4a4;
-  --panel: rgba(12, 9, 8, 0.82);
-  --amber: #e2b15a;
-  --focus: #f3d7a1;
+  --ink: #f3eadc;
+  --muted: #c4b09a;
+  --panel: rgba(10, 8, 10, 0.88);
+  --amber: #c4a070;
+  --crimson: #8a2430;
+  --line: rgba(196, 160, 112, 0.42);
+  --focus: #e8d4b0;
   font-family: "Pixelify Sans", "Courier New", monospace;
 }
 
@@ -27,7 +29,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #070605;
+  background: #080406;
   color: var(--ink);
 }
 
@@ -76,6 +78,7 @@ body {
   justify-content: center;
   pointer-events: none;
   background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .hud-cluster .scoreboard {
@@ -98,6 +101,8 @@ body {
   flex: 0 0 auto;
   align-self: stretch;
   background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
 }
 
 .scoreboard {
@@ -200,6 +205,7 @@ body {
   background: var(--panel);
   color: var(--ink);
   font-size: 0.82rem;
+  border: 1px solid var(--line);
 }
 
 .status.faded {
@@ -223,6 +229,7 @@ body {
   pointer-events: auto;
   background: var(--panel);
   padding: 6px 8px;
+  border: 1px solid var(--line);
 }
 
 .shot-block {
@@ -244,8 +251,8 @@ body {
 
 #power::-webkit-slider-runnable-track {
   height: 10px;
-  background: #2a1c12;
-  border: 2px solid #d7a15a;
+  background: #1a1014;
+  border: 1px solid #c4a070;
 }
 
 #power::-webkit-slider-thumb {
@@ -253,21 +260,21 @@ body {
   width: 14px;
   height: 22px;
   margin-top: -8px;
-  background: #f0d7a0;
-  border: 2px solid #5a3a16;
+  background: #f3eadc;
+  border: 1px solid #8a2430;
 }
 
 #power::-moz-range-track {
   height: 10px;
-  background: #2a1c12;
-  border: 2px solid #d7a15a;
+  background: #1a1014;
+  border: 1px solid #c4a070;
 }
 
 #power::-moz-range-thumb {
   width: 14px;
   height: 22px;
-  background: #f0d7a0;
-  border: 2px solid #5a3a16;
+  background: #f3eadc;
+  border: 1px solid #8a2430;
   border-radius: 0;
 }
 
@@ -282,19 +289,29 @@ select {
   font: inherit;
 }
 
+select {
+  min-height: 36px;
+  padding: 0 8px;
+  background: #161214;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
 button {
   min-height: 44px;
   min-width: 44px;
   padding: 0 12px;
   border: 0;
-  background: #2a1c12;
+  background: #161214;
   color: var(--ink);
   cursor: pointer;
+  border: 1px solid var(--line);
 }
 
 button[aria-pressed="true"],
 #shoot {
-  background: #5a3a16;
+  background: #6e1c28;
+  border-color: #c4a070;
 }
 
 button:disabled {
@@ -327,7 +344,9 @@ select:focus-visible,
   max-height: calc(100% - 24px);
   overflow: auto;
   padding: 14px;
-  background: #140e0b;
+  background: #100c0e;
+  border: 1px solid var(--line);
+  color: var(--ink);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -355,7 +374,7 @@ select:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: rgba(7, 6, 5, 0.72);
+  background: rgba(8, 4, 6, 0.78);
   z-index: 4;
 }
 

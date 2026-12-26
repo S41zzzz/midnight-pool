@@ -29,14 +29,14 @@ function canvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture;
 }
 
-/** Warm green cloth with a fine weave, slight wear, and a quiet diamond border. */
+/** Deep oxblood cloth with a fine weave, slight wear, and a quiet diamond border. */
 export function makeClothTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
-  ctx.fillStyle = "#2f6840";
+  ctx.fillStyle = "#2c0c14";
   ctx.fillRect(0, 0, 512, 256);
   for (let y = 0; y < 256; y++) {
     for (let x = 0; x < 512; x++) {
@@ -44,27 +44,27 @@ export function makeClothTexture(): THREE.CanvasTexture {
       const weave = ((x + y) & 3) === 0;
       if (edge) {
         const diamond = ((x >> 2) + (y >> 2)) & 1;
-        ctx.fillStyle = diamond ? "#275433" : "#2c5c38";
+        ctx.fillStyle = diamond ? "#22080e" : "#280a12";
         ctx.fillRect(x, y, 1, 1);
       } else if (weave) {
-        ctx.fillStyle = "#347044";
+        ctx.fillStyle = "#341018";
         ctx.fillRect(x, y, 1, 1);
       } else if (((x * 5 + y * 3) & 31) === 0) {
-        ctx.fillStyle = "#2a5e38";
+        ctx.fillStyle = "#240a10";
         ctx.fillRect(x, y, 1, 1);
       }
     }
   }
   // Soft wear along the head-string and the usual break lane.
   const wear = ctx.createRadialGradient(256, 128, 20, 256, 128, 180);
-  wear.addColorStop(0, "rgba(70, 120, 78, 0.10)");
-  wear.addColorStop(1, "rgba(20, 40, 24, 0)");
+  wear.addColorStop(0, "rgba(120, 48, 58, 0.12)");
+  wear.addColorStop(1, "rgba(28, 8, 12, 0)");
   ctx.fillStyle = wear;
   ctx.fillRect(0, 0, 512, 256);
   return canvasTexture(canvas);
 }
 
-/** Polished walnut grain. The colour lives in the map so the rail stays readable. */
+/** Near-black rail with a faint grain. The colour lives in the map so the bevel stays readable. */
 export function makeWoodTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -72,15 +72,15 @@ export function makeWoodTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable.");
   const base = ctx.createLinearGradient(0, 0, 0, 256);
-  base.addColorStop(0, "#8a5532");
-  base.addColorStop(0.45, "#6e4024");
-  base.addColorStop(1, "#5a321c");
+  base.addColorStop(0, "#1c1618");
+  base.addColorStop(0.45, "#141012");
+  base.addColorStop(1, "#0e0c0d");
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 512, 256);
   for (let y = 0; y < 256; y++) {
     const wave = Math.sin(y * 0.11) * 10 + Math.sin(y * 0.37) * 4;
     const dark = y % 9 === 0;
-    ctx.strokeStyle = dark ? "rgba(42, 22, 12, 0.45)" : "rgba(120, 72, 40, 0.28)";
+    ctx.strokeStyle = dark ? "rgba(0, 0, 0, 0.45)" : "rgba(48, 36, 38, 0.28)";
     ctx.lineWidth = dark ? 1.4 : 1;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -88,7 +88,7 @@ export function makeWoodTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
   for (let i = 0; i < 18; i++) {
-    ctx.strokeStyle = "rgba(214, 164, 108, 0.16)";
+    ctx.strokeStyle = "rgba(120, 96, 72, 0.10)";
     ctx.beginPath();
     const y = 12 + i * 13;
     ctx.moveTo(0, y);
@@ -210,14 +210,14 @@ export function makeBallMaterial(map: THREE.Texture): THREE.MeshBasicMaterial {
   return material;
 }
 
-/** Studio environment: a warm lamp and a dim room for the rails to reflect. */
+/** Studio environment: a warm lamp and a dim crimson room for the rails to reflect. */
 export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#1a120e");
+  scene.background = new THREE.Color("#12080a");
 
   const room = new THREE.Mesh(
     new THREE.SphereGeometry(8, 24, 16),
-    new THREE.MeshBasicMaterial({ color: "#241810", side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: "#1c0c10", side: THREE.BackSide }),
   );
   scene.add(room);
 
@@ -230,14 +230,14 @@ export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
 
   const warm = new THREE.Mesh(
     new THREE.PlaneGeometry(7, 3.2),
-    new THREE.MeshBasicMaterial({ color: "#8a5a30" }),
+    new THREE.MeshBasicMaterial({ color: "#5a2420" }),
   );
   warm.position.set(0, 1.1, -3.2);
   scene.add(warm);
 
   const cool = new THREE.Mesh(
     new THREE.PlaneGeometry(4, 2.4),
-    new THREE.MeshBasicMaterial({ color: "#3a4650" }),
+    new THREE.MeshBasicMaterial({ color: "#241418" }),
   );
   cool.position.set(-3.4, 1.4, 0.4);
   cool.rotation.y = Math.PI / 2;

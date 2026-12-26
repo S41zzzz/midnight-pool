@@ -1,24 +1,39 @@
 /**
- * Original bar room tone and late-night lounge music, built with the Web Audio API.
+ * Original late-night jazz and bar room tone, built with the Web Audio API.
  * Nothing here is a recording.
  */
 
 const CHORDS = [
   [146.83, 174.61, 220.0, 261.63, 329.63],
-  [130.81, 164.81, 196.0, 246.94, 293.66],
-  [116.54, 146.83, 174.61, 220.0, 261.63],
-  [110.0, 138.59, 164.81, 207.65, 246.94],
-  [146.83, 185.0, 220.0, 277.18, 329.63],
-  [123.47, 155.56, 185.0, 233.08, 293.66],
-  [130.81, 155.56, 196.0, 233.08, 311.13],
-  [110.0, 146.83, 174.61, 220.0, 261.63],
+  [196.0, 246.94, 293.66, 349.23, 440.0],
+  [130.81, 164.81, 196.0, 246.94, 329.63],
+  [110.0, 130.81, 164.81, 196.0, 261.63],
+  [146.83, 174.61, 220.0, 277.18, 329.63],
+  [164.81, 196.0, 246.94, 311.13, 392.0],
+  [110.0, 138.59, 164.81, 207.65, 261.63],
+  [146.83, 185.0, 220.0, 261.63, 349.23],
 ];
 
-const BASS = [73.42, 65.41, 58.27, 55.0, 73.42, 61.74, 65.41, 55.0];
-const MELODY = [440.0, 392.0, 349.23, 329.63, 293.66, 349.23, 392.0, 329.63];
+const WALK = [
+  [73.42, 87.31, 110.0, 98.0],
+  [98.0, 123.47, 146.83, 92.5],
+  [65.41, 82.41, 98.0, 77.78],
+  [55.0, 65.41, 82.41, 73.42],
+  [73.42, 92.5, 110.0, 82.41],
+  [82.41, 98.0, 123.47, 87.31],
+  [55.0, 69.3, 82.41, 77.78],
+  [73.42, 87.31, 110.0, 103.83],
+];
 
-const MUSIC_LEVEL = 0.54;
-const BAR_LEVEL = 0.44;
+const SAX_LINE = [
+  [349.23, 392.0, 440.0, 392.0],
+  [329.63, 349.23, 293.66, 329.63],
+  [392.0, 440.0, 493.88, 440.0],
+  [349.23, 329.63, 293.66, 261.63],
+];
+
+const MUSIC_LEVEL = 0.5;
+const BAR_LEVEL = 0.28;
 
 function brownNoise(context: BaseAudioContext, seconds: number): AudioBuffer {
   const buffer = context.createBuffer(1, Math.floor(context.sampleRate * seconds), context.sampleRate);
@@ -53,56 +68,54 @@ function startMurmur(nodes: MixNodes): void {
   roomSource.loop = true;
   const roomFilter = context.createBiquadFilter();
   roomFilter.type = "lowpass";
-  roomFilter.frequency.value = 420;
+  roomFilter.frequency.value = 380;
   const roomGain = context.createGain();
-  roomGain.gain.value = 0.28;
+  roomGain.gain.value = 0.22;
   roomSource.connect(roomFilter);
   roomFilter.connect(roomGain);
   roomGain.connect(barGain);
   roomSource.start();
 
-  // A handful of voices, each a buzz through two formants, rising and falling.
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const voice = context.createOscillator();
     voice.type = i % 2 === 0 ? "sawtooth" : "triangle";
-    voice.frequency.value = 108 + i * 17;
+    voice.frequency.value = 104 + i * 16;
     const breath = context.createBufferSource();
     breath.buffer = whiteNoise(context, 2);
     breath.loop = true;
     const breathGain = context.createGain();
-    breathGain.gain.value = 0.08;
+    breathGain.gain.value = 0.06;
     const f1 = context.createBiquadFilter();
     f1.type = "bandpass";
-    f1.frequency.value = 480 + (i % 3) * 90;
-    f1.Q.value = 4.5;
+    f1.frequency.value = 460 + (i % 3) * 80;
+    f1.Q.value = 4.2;
     const f2 = context.createBiquadFilter();
     f2.type = "bandpass";
-    f2.frequency.value = 1100 + (i % 4) * 180;
-    f2.Q.value = 3.2;
+    f2.frequency.value = 1050 + (i % 4) * 160;
+    f2.Q.value = 3;
     const gain = context.createGain();
     gain.gain.value = 0.0001;
     const lfo = context.createOscillator();
-    lfo.frequency.value = 0.11 + i * 0.037;
+    lfo.frequency.value = 0.1 + i * 0.03;
     const lfoGain = context.createGain();
-    lfoGain.gain.value = 0.34;
+    lfoGain.gain.value = 0.28;
     const lift = context.createConstantSource();
-    lift.offset.value = 0.3;
+    lift.offset.value = 0.22;
     lfo.connect(lfoGain);
     lfoGain.connect(gain.gain);
     lift.connect(gain.gain);
-    // Syllable-rate flutter so the murmur rises and falls like talk, not a steady buzz.
     const syllable = context.createOscillator();
     syllable.type = "square";
-    syllable.frequency.value = 2.4 + i * 0.35;
+    syllable.frequency.value = 2.2 + i * 0.3;
     const syllableGain = context.createGain();
-    syllableGain.gain.value = 0.12;
+    syllableGain.gain.value = 0.1;
     syllable.connect(syllableGain);
     syllableGain.connect(gain.gain);
     syllable.start();
     const drift = context.createOscillator();
-    drift.frequency.value = 0.07 + i * 0.02;
+    drift.frequency.value = 0.06 + i * 0.018;
     const driftGain = context.createGain();
-    driftGain.gain.value = 8 + i;
+    driftGain.gain.value = 7 + i;
     drift.connect(driftGain);
     driftGain.connect(voice.frequency);
     voice.connect(f1);
@@ -119,7 +132,7 @@ function startMurmur(nodes: MixNodes): void {
   }
 }
 
-function piano(nodes: MixNodes, time: number, freqs: number[], length: number): void {
+function chord(nodes: MixNodes, time: number, freqs: number[], length: number): void {
   const { context, musicGain } = nodes;
   for (const freq of freqs) {
     const osc = context.createOscillator();
@@ -130,9 +143,9 @@ function piano(nodes: MixNodes, time: number, freqs: number[], length: number): 
     osc.frequency.value = freq;
     overtone.frequency.value = freq * 2;
     const partial = context.createGain();
-    partial.gain.value = 0.16;
+    partial.gain.value = 0.12;
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.exponentialRampToValueAtTime(0.16, time + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.09, time + 0.05);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + length);
     osc.connect(gain);
     overtone.connect(partial);
@@ -145,33 +158,42 @@ function piano(nodes: MixNodes, time: number, freqs: number[], length: number): 
   }
 }
 
-function bass(nodes: MixNodes, time: number, freq: number): void {
+function upright(nodes: MixNodes, time: number, freq: number): void {
   const { context, musicGain } = nodes;
   const osc = context.createOscillator();
+  const body = context.createOscillator();
   const gain = context.createGain();
   osc.type = "sine";
+  body.type = "triangle";
   osc.frequency.setValueAtTime(freq, time);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.985, time + 0.45);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.992, time + 0.38);
+  body.frequency.value = freq * 2;
+  const bodyGain = context.createGain();
+  bodyGain.gain.value = 0.08;
   gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(0.38, time + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.72);
+  gain.gain.exponentialRampToValueAtTime(0.34, time + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.55);
   osc.connect(gain);
+  body.connect(bodyGain);
+  bodyGain.connect(gain);
   gain.connect(musicGain);
   osc.start(time);
-  osc.stop(time + 0.78);
+  body.start(time);
+  osc.stop(time + 0.6);
+  body.stop(time + 0.6);
 }
 
-function brush(nodes: MixNodes, time: number, level: number): void {
+function brush(nodes: MixNodes, time: number, level: number, tone: number): void {
   const { context, musicGain } = nodes;
   const source = context.createBufferSource();
-  source.buffer = whiteNoise(context, 0.14);
+  source.buffer = whiteNoise(context, 0.16);
   const filter = context.createBiquadFilter();
   filter.type = "bandpass";
-  filter.frequency.value = 2400;
-  filter.Q.value = 0.7;
+  filter.frequency.value = tone;
+  filter.Q.value = 0.8;
   const gain = context.createGain();
   gain.gain.setValueAtTime(level, time);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
   source.connect(filter);
   filter.connect(gain);
   gain.connect(musicGain);
@@ -181,28 +203,54 @@ function brush(nodes: MixNodes, time: number, level: number): void {
 function sax(nodes: MixNodes, time: number, freq: number, length: number): void {
   const { context, musicGain } = nodes;
   const osc = context.createOscillator();
+  const reed = context.createOscillator();
   const filter = context.createBiquadFilter();
   const gain = context.createGain();
   const vibrato = context.createOscillator();
   const vibratoGain = context.createGain();
+  const breath = context.createBufferSource();
+  breath.buffer = whiteNoise(context, Math.max(0.2, length));
+  const breathFilter = context.createBiquadFilter();
+  breathFilter.type = "bandpass";
+  breathFilter.frequency.value = 1800;
+  breathFilter.Q.value = 0.7;
+  const breathGain = context.createGain();
+  breathGain.gain.value = 0.025;
   osc.type = "sawtooth";
+  reed.type = "square";
   osc.frequency.value = freq;
-  vibrato.frequency.value = 4.8;
-  vibratoGain.gain.value = 3.4;
+  reed.frequency.value = freq;
+  const reedGain = context.createGain();
+  reedGain.gain.value = 0.08;
+  vibrato.frequency.value = 5.1;
+  vibratoGain.gain.value = 4.2;
   vibrato.connect(vibratoGain);
   vibratoGain.connect(osc.frequency);
+  vibratoGain.connect(reed.frequency);
   filter.type = "lowpass";
-  filter.frequency.value = 980;
+  filter.frequency.setValueAtTime(720, time);
+  filter.frequency.linearRampToValueAtTime(1280, time + 0.18);
+  filter.Q.value = 1.4;
   gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(0.11, time + 0.1);
+  gain.gain.exponentialRampToValueAtTime(0.13, time + 0.08);
+  gain.gain.setValueAtTime(0.11, time + length * 0.7);
   gain.gain.exponentialRampToValueAtTime(0.0001, time + length);
   osc.connect(filter);
+  reed.connect(reedGain);
+  reedGain.connect(filter);
+  breath.connect(breathFilter);
+  breathFilter.connect(breathGain);
+  breathGain.connect(filter);
   filter.connect(gain);
   gain.connect(musicGain);
   osc.start(time);
+  reed.start(time);
   vibrato.start(time);
+  breath.start(time);
   osc.stop(time + length + 0.05);
+  reed.stop(time + length + 0.05);
   vibrato.stop(time + length + 0.05);
+  breath.stop(time + length + 0.02);
 }
 
 function clink(nodes: MixNodes, time: number): void {
@@ -210,37 +258,38 @@ function clink(nodes: MixNodes, time: number): void {
   const osc = context.createOscillator();
   const gain = context.createGain();
   osc.type = "sine";
-  osc.frequency.value = 1900 + ((time * 17) % 700);
+  osc.frequency.value = 1800 + ((time * 17) % 640);
   gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(0.12, time + 0.004);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
+  gain.gain.exponentialRampToValueAtTime(0.08, time + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
   osc.connect(gain);
   gain.connect(barGain);
   osc.start(time);
-  osc.stop(time + 0.22);
+  osc.stop(time + 0.2);
 }
 
 function playStep(nodes: MixNodes, time: number, step: number): void {
   const bar = Math.floor(step / 4) % CHORDS.length;
-  const chord = CHORDS[bar] ?? CHORDS[0]!;
-  const root = BASS[bar] ?? 55;
+  const voicing = CHORDS[bar] ?? CHORDS[0]!;
+  const walk = WALK[bar] ?? WALK[0]!;
   const beat = step % 4;
+  const note = walk[beat] ?? 73.42;
 
-  if (beat === 0) {
-    bass(nodes, time, root);
-    piano(nodes, time, chord.slice(0, 4), 1.7);
-  } else if (beat === 2) {
-    bass(nodes, time, root * 1.5);
-    piano(nodes, time, chord.slice(1, 4), 1.15);
-  } else {
-    bass(nodes, time, beat === 1 ? root * 1.25 : root * 0.75);
-  }
+  upright(nodes, time, note);
+  if (beat === 0) chord(nodes, time, voicing.slice(0, 4), 1.85);
+  if (beat === 2) chord(nodes, time + 0.04, voicing.slice(1, 5), 1.2);
 
-  brush(nodes, time, beat % 2 === 0 ? 0.05 : 0.028);
+  brush(nodes, time, beat === 1 || beat === 3 ? 0.045 : 0.022, beat % 2 === 0 ? 1800 : 3200);
+  if (beat === 1 || beat === 3) brush(nodes, time + 0.02, 0.03, 4200);
 
-  if (step % 8 === 6) {
-    const note = MELODY[Math.floor(step / 8) % MELODY.length] ?? 349.23;
-    sax(nodes, time, note, 1.45);
+  if (beat === 0 && bar % 2 === 0) {
+    const phrase = SAX_LINE[Math.floor(bar / 2) % SAX_LINE.length] ?? SAX_LINE[0]!;
+    sax(nodes, time + 0.08, phrase[0] ?? 349.23, 0.7);
+    sax(nodes, time + 0.82, phrase[1] ?? 392.0, 0.62);
+  } else if (beat === 2 && bar % 2 === 1) {
+    const phrase = SAX_LINE[Math.floor(bar / 2) % SAX_LINE.length] ?? SAX_LINE[0]!;
+    sax(nodes, time, phrase[2] ?? 440.0, 0.85);
+    sax(nodes, time + 0.9, phrase[3] ?? 392.0, 1.05);
   }
 
   if (step % 16 === 11 || step % 16 === 3) clink(nodes, time + 0.12);
@@ -307,7 +356,7 @@ export class BarAmbience {
 
   private schedule(): void {
     if (!this.context || !this.musicGain || !this.barGain) return;
-    const beat = 60 / 66;
+    const beat = 60 / 84;
     const nodes = { context: this.context, musicGain: this.musicGain, barGain: this.barGain };
     while (this.nextBeat < this.context.currentTime + 0.35) {
       playStep(nodes, this.nextBeat, this.step);
@@ -329,7 +378,7 @@ export async function renderBarSample(seconds: number): Promise<AudioBuffer> {
   barGain.connect(context.destination);
   const nodes = { context, musicGain, barGain };
   startMurmur(nodes);
-  const beat = 60 / 66;
+  const beat = 60 / 84;
   let time = 0.15;
   let step = 0;
   while (time < seconds - 0.2) {

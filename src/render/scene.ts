@@ -102,7 +102,7 @@ function makeDashTexture(): THREE.CanvasTexture {
   return texture;
 }
 const RAIL_HEIGHT = 0.058;
-const LAMP_RADIUS = 0.16;
+const LAMP_RADIUS = 0.2;
 const CORD_RADIUS = 0.018;
 
 export class PoolScene {
@@ -154,11 +154,11 @@ export class PoolScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === "high" ? 2 : 1.25));
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 30);
-    this.scene.background = new THREE.Color("#100c09");
+    this.scene.background = new THREE.Color("#0c0608");
     this.scene.environment = makeEnvironment(this.renderer);
     // Keep the fitted table in front of the fog. Portrait sits about 6.6 m
     // back, so a nearer fog start muddies the cloth on a phone held upright.
-    this.scene.fog = new THREE.Fog("#1a130f", 8.4, 14.2);
+    this.scene.fog = new THREE.Fog("#14080c", 8.4, 14.2);
 
     this.lampLight = this.buildRoom();
     this.scene.add(this.bar.group);
@@ -228,20 +228,19 @@ export class PoolScene {
   private buildRoom(): THREE.SpotLight {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(18, 18),
-      new THREE.MeshStandardMaterial({ color: "#2a1c12", roughness: 0.92 }),
+      new THREE.MeshStandardMaterial({ color: "#140c0e", roughness: 0.94 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.82;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const hemi = new THREE.HemisphereLight("#6a5340", "#0c0a08", 0.28);
+    const hemi = new THREE.HemisphereLight("#3a2428", "#080406", 0.1);
     this.scene.add(hemi);
 
-    // Warm cone over the bed. The middle stays readable, the cloth falls
-    // off toward the cushions, and the rails still catch enough light to
-    // read as the same walnut.
-    const lamp = new THREE.SpotLight("#ffd09a", 48, 8.5, 0.78, 0.72, 2);
+    // Warm cone over the bed only. The room stays dim; the cloth and rails
+    // catch the pool of light from the overhead shades.
+    const lamp = new THREE.SpotLight("#ffd09a", 46, 7.2, 0.58, 0.82, 2);
     lamp.position.set(0, 2.45, 0);
     lamp.target.position.set(0, 0, 0);
     lamp.castShadow = true;
@@ -255,53 +254,56 @@ export class PoolScene {
     this.scene.add(lamp);
     this.scene.add(lamp.target);
 
-    const fill = new THREE.PointLight("#d2b496", 0.58, 8);
+    const fill = new THREE.PointLight("#c4a090", 0.16, 5);
     fill.position.set(-1.15, 1.55, 1.15);
     this.scene.add(fill);
 
-    const shade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.16, 0.1, 16, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: "#3d8a46",
-        side: THREE.DoubleSide,
-        fog: false,
-      }),
-    );
-    shade.position.y = 0.01;
-    const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.16, 0.01, 6, 18),
-      new THREE.MeshBasicMaterial({ color: "#245c30", fog: false }),
-    );
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = -0.045;
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.05, 10, 8),
-      new THREE.MeshBasicMaterial({ color: "#fff1c4", fog: false }),
-    );
-    bulb.position.y = -0.07;
-    const glow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 12, 8),
-      new THREE.MeshBasicMaterial({ color: "#ffe7a8", transparent: true, opacity: 0.72, depthWrite: false, fog: false }),
-    );
-    glow.position.y = -0.08;
+    const metal = new THREE.MeshBasicMaterial({ color: "#1a1614", fog: false });
+    const inner = new THREE.MeshBasicMaterial({ color: "#c4a060", side: THREE.DoubleSide, fog: false });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.025, 0.04), metal);
+    bar.position.y = 0.08;
+    this.lampFixture.add(bar);
+    for (const x of [-0.28, 0, 0.28]) {
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.13, 0.11, 14, 1, true), metal);
+      shade.position.set(x, 0.01, 0);
+      const lining = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.118, 0.1, 14, 1, true), inner);
+      lining.position.set(x, 0.005, 0);
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.13, 0.008, 6, 16),
+        new THREE.MeshBasicMaterial({ color: "#2a2420", fog: false }),
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(x, -0.045, 0);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.035, 8, 6),
+        new THREE.MeshBasicMaterial({ color: "#fff1c4", fog: false }),
+      );
+      bulb.position.set(x, -0.06, 0);
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 10, 8),
+        new THREE.MeshBasicMaterial({ color: "#ffe7a8", transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
+      );
+      glow.position.set(x, -0.07, 0);
+      this.lampFixture.add(shade, lining, rim, bulb, glow);
+    }
     const cone = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.28, 0.42, 16, 1, true),
+      new THREE.CylinderGeometry(0.12, 0.55, 0.48, 16, 1, true),
       new THREE.MeshBasicMaterial({
         color: "#ffe7a8",
         transparent: true,
-        opacity: 0.07,
+        opacity: 0.06,
         depthWrite: false,
         side: THREE.DoubleSide,
         fog: false,
       }),
     );
-    cone.position.y = -0.28;
+    cone.position.y = -0.3;
     const cord = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.006, 0.006, 0.28, 6),
-      new THREE.MeshBasicMaterial({ color: "#2a211c", fog: false }),
+      new THREE.CylinderGeometry(0.008, 0.008, 0.32, 6),
+      new THREE.MeshBasicMaterial({ color: "#1a1412", fog: false }),
     );
-    cord.position.y = 0.2;
-    this.lampFixture.add(shade, rim, bulb, glow, cone, cord);
+    cord.position.y = 0.24;
+    this.lampFixture.add(cone, cord);
     this.scene.add(this.lampFixture);
 
     return lamp;
@@ -324,20 +326,17 @@ export class PoolScene {
     // The portrait camera looks down the head rail. A bright clearcoat on that
     // top face turns the near rail into a pale band, so the rails stay a duller
     // polish than the balls.
-    const wood = new THREE.MeshStandardMaterial({
+    const wood = new THREE.MeshBasicMaterial({
       map: makeWoodTexture(),
-      color: "#e4d0bc",
-      roughness: 0.54,
-      metalness: 0.02,
-      envMapIntensity: 0.42,
+      color: "#1a1618",
     });
     const cushion = new THREE.MeshStandardMaterial({
-      color: "#0e3d2c",
+      color: "#3a1018",
       roughness: 0.62,
       metalness: 0.02,
     });
     const cushionNose = new THREE.MeshStandardMaterial({
-      color: "#1d6a48",
+      color: "#5a1c26",
       roughness: 0.48,
     });
 
@@ -353,13 +352,13 @@ export class PoolScene {
       const rail = new THREE.Mesh(geometry, wood);
       rail.position.set(x, railH / 2, z);
       rail.castShadow = true;
-      rail.receiveShadow = true;
+      rail.receiveShadow = false;
       this.scene.add(rail);
       const bevel = new THREE.Mesh(
         alongX
-          ? new THREE.BoxGeometry(length, 0.008, railT * 0.42)
-          : new THREE.BoxGeometry(railT * 0.42, 0.008, length),
-        new THREE.MeshStandardMaterial({ color: "#c4a078", roughness: 0.42, metalness: 0.04 }),
+          ? new THREE.BoxGeometry(length, 0.006, railT * 0.16)
+          : new THREE.BoxGeometry(railT * 0.16, 0.006, length),
+        new THREE.MeshBasicMaterial({ color: "#6a5438" }),
       );
       bevel.position.set(x, railH + 0.002, z);
       bevel.receiveShadow = true;
@@ -415,14 +414,14 @@ export class PoolScene {
         0.62,
         TABLE_WIDTH + railT * 2 + 0.06,
       ),
-      new THREE.MeshStandardMaterial({ color: "#1a100c", roughness: 0.78 }),
+      new THREE.MeshStandardMaterial({ color: "#0c0a0b", roughness: 0.78 }),
     );
     apron.position.y = -0.36;
     apron.receiveShadow = true;
     this.scene.add(apron);
 
-    const leather = new THREE.MeshStandardMaterial({ color: "#3a2216", roughness: 0.7 });
-    const iron = new THREE.MeshStandardMaterial({ color: "#8a8074", roughness: 0.38, metalness: 0.55 });
+    const leather = new THREE.MeshStandardMaterial({ color: "#1a1012", roughness: 0.7 });
+    const iron = new THREE.MeshStandardMaterial({ color: "#8a6840", roughness: 0.36, metalness: 0.58 });
     const holeMat = new THREE.MeshStandardMaterial({ color: "#030202", roughness: 0.96 });
     for (const pocket of pockets()) {
       const cavity = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.05, 0.1, 20), holeMat);
@@ -442,14 +441,14 @@ export class PoolScene {
     }
 
     const sightMat = new THREE.MeshStandardMaterial({
-      color: "#f3e2c0",
-      roughness: 0.28,
-      metalness: 0.22,
+      color: "#8a7048",
+      roughness: 0.32,
+      metalness: 0.55,
     });
     const sightRim = new THREE.MeshStandardMaterial({
-      color: "#8a6238",
-      roughness: 0.4,
-      metalness: 0.35,
+      color: "#3a2a1c",
+      roughness: 0.42,
+      metalness: 0.4,
     });
     for (let i = -3; i <= 3; i++) {
       if (i === 0) continue;
@@ -484,7 +483,7 @@ export class PoolScene {
       }
     }
 
-    const mark = new THREE.MeshBasicMaterial({ color: "#e7d7b0" });
+    const mark = new THREE.MeshBasicMaterial({ color: "#e8d4c4" });
     const head = new THREE.Mesh(new THREE.PlaneGeometry(0.004, TABLE_WIDTH - 0.04), mark);
     head.rotation.x = -Math.PI / 2;
     head.position.set(-TABLE_LENGTH / 4, 0.0015, 0);
@@ -505,7 +504,7 @@ export class PoolScene {
       mesh.castShadow = true;
       const blob = new THREE.Mesh(
         new THREE.CircleGeometry(BALL_RADIUS * 1.2, 16),
-        new THREE.MeshBasicMaterial({ color: "#120c09", transparent: true, opacity: 0.38, depthWrite: false, fog: false }),
+        new THREE.MeshBasicMaterial({ color: "#12080a", transparent: true, opacity: 0.42, depthWrite: false, fog: false }),
       );
       blob.rotation.x = -Math.PI / 2;
       blob.position.y = 0.002;
@@ -525,18 +524,30 @@ export class PoolScene {
 
   private buildCue(): void {
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.008, 0.012, 0.48, 8),
-      new THREE.MeshBasicMaterial({ color: "#d7b48a" }),
+      new THREE.CylinderGeometry(0.008, 0.012, 0.46, 8),
+      new THREE.MeshBasicMaterial({ color: "#161214" }),
     );
     shaft.rotation.z = Math.PI / 2;
-    shaft.position.x = -0.32;
+    shaft.position.x = -0.31;
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0125, 0.0125, 0.028, 10),
+      new THREE.MeshBasicMaterial({ color: "#8a6840" }),
+    );
+    collar.rotation.z = Math.PI / 2;
+    collar.position.x = -0.545;
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0128, 0.0128, 0.012, 10),
+      new THREE.MeshBasicMaterial({ color: "#7a2030" }),
+    );
+    band.rotation.z = Math.PI / 2;
+    band.position.x = -0.568;
     const butt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.011, 0.013, 0.2, 12),
-      new THREE.MeshBasicMaterial({ color: "#3b2418" }),
+      new THREE.CylinderGeometry(0.011, 0.013, 0.18, 12),
+      new THREE.MeshBasicMaterial({ color: "#0e0c0d" }),
     );
     butt.rotation.z = Math.PI / 2;
-    butt.position.x = -0.62;
-    this.cue.add(shaft, butt);
+    butt.position.x = -0.66;
+    this.cue.add(shaft, collar, band, butt);
     this.cue.visible = false;
     this.scene.add(this.cue);
   }

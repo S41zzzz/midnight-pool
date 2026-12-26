@@ -5,12 +5,13 @@ import { RAIL_THICKNESS } from "./framing";
 interface Patron {
   body: THREE.Group;
   shadow: THREE.Mesh;
-  role: "sit" | "talk" | "walk";
-  speed: number;
   phase: number;
-  lane: number;
-  side: number;
+  homeX: number;
+  homeZ: number;
+  yaw: number;
 }
+
+const FLOOR_Y = -0.79;
 
 function canvasTexture(
   width: number,
@@ -33,155 +34,133 @@ function canvasTexture(
 
 function woodPanel(): THREE.CanvasTexture {
   return canvasTexture(96, 64, (ctx, width, height) => {
-    ctx.fillStyle = "#4a2218";
+    ctx.fillStyle = "#3a1016";
     ctx.fillRect(0, 0, width, height);
     for (let x = 0; x < width; x += 8) {
-      const mid = 1 - Math.abs(x + 4 - width / 2) / (width / 2);
-      const warm = mid > 0.35;
-      ctx.fillStyle = warm ? (x % 16 === 0 ? "#a34c34" : "#8a4030") : x % 16 === 0 ? "#6a3020" : "#4a2218";
+      ctx.fillStyle = x % 16 === 0 ? "#5a1c24" : "#48141c";
       ctx.fillRect(x, 0, 7, height);
-      ctx.fillStyle = "#2a1410";
+      ctx.fillStyle = "#22080c";
       ctx.fillRect(x + 7, 0, 1, height);
-      if (warm) {
-        ctx.fillStyle = "#c4844a";
-        ctx.fillRect(x + 1, 6, 1, height - 16);
-        ctx.fillStyle = "#e8b878";
-        ctx.fillRect(x + 2, 10, 1, 8);
-      }
+      ctx.fillStyle = "rgba(90, 40, 36, 0.35)";
+      ctx.fillRect(x + 2, 8, 1, height - 18);
     }
-    // Warm pool of lamp light across the middle of the panelling.
-    ctx.fillStyle = "rgba(232, 184, 120, 0.18)";
-    ctx.fillRect(18, 8, 60, 36);
-    ctx.fillStyle = "#6a3020";
+    ctx.fillStyle = "#2a0c10";
     ctx.fillRect(0, height - 8, width, 8);
-    ctx.fillStyle = "#e8b878";
+    ctx.fillStyle = "#6a4030";
     ctx.fillRect(0, height - 8, width, 1);
   });
 }
 
-function shelfSprite(): THREE.CanvasTexture {
-  return canvasTexture(96, 48, (ctx, width, height) => {
-    ctx.clearRect(0, 0, width, height);
-    const bottles: { x: number; h: number; w: number; color: string; neck: number }[] = [
-      { x: 3, h: 20, w: 8, color: "#c47828", neck: 7 },
-      { x: 15, h: 15, w: 9, color: "#1a6a38", neck: 4 },
-      { x: 28, h: 22, w: 7, color: "#d7e2e6", neck: 8 },
-      { x: 39, h: 13, w: 10, color: "#e8b878", neck: 3 },
-      { x: 53, h: 21, w: 8, color: "#8a4030", neck: 8 },
-      { x: 65, h: 16, w: 9, color: "#1a6a38", neck: 5 },
-      { x: 78, h: 19, w: 7, color: "#c47828", neck: 6 },
-      { x: 88, h: 12, w: 7, color: "#d7e2e6", neck: 3 },
-    ];
-    for (const row of [0, 22]) {
-      ctx.fillStyle = "#6a3020";
-      ctx.fillRect(0, row + 20, width, 3);
-      ctx.fillStyle = "#c4844a";
-      ctx.fillRect(0, row + 20, width, 1);
-      for (const bottle of bottles) {
-        const top = row + 20 - bottle.h;
-        ctx.fillStyle = bottle.color;
-        ctx.fillRect(bottle.x, top + bottle.neck, bottle.w, bottle.h - bottle.neck);
-        ctx.fillRect(bottle.x + 1, top, Math.max(2, bottle.w - 2), bottle.neck);
-        ctx.fillStyle = "#fff4d2";
-        ctx.fillRect(bottle.x + 1, top + bottle.neck + 2, 1, 4);
-        if (bottle.color === "#c47828") {
-          ctx.fillStyle = "#f0d7a0";
-          ctx.fillRect(bottle.x + 1, top + bottle.neck + 6, bottle.w - 2, 4);
-        }
+function tilePanel(): THREE.CanvasTexture {
+  return canvasTexture(64, 48, (ctx, width, height) => {
+    ctx.fillStyle = "#6a2430";
+    ctx.fillRect(0, 0, width, height);
+    for (let y = 0; y < height; y += 8) {
+      for (let x = 0; x < width; x += 8) {
+        ctx.fillStyle = ((x + y) / 8) % 2 === 0 ? "#7a3040" : "#5a1c28";
+        ctx.fillRect(x + 1, y + 1, 6, 6);
       }
     }
+    const wash = ctx.createLinearGradient(0, 0, 0, height);
+    wash.addColorStop(0, "rgba(255, 196, 120, 0.42)");
+    wash.addColorStop(1, "rgba(90, 28, 32, 0.08)");
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, width, height);
   });
 }
 
-function pictureSprite(): THREE.CanvasTexture {
-  return canvasTexture(32, 24, (ctx) => {
-    ctx.fillStyle = "#6a3020";
-    ctx.fillRect(0, 0, 32, 24);
-    ctx.fillStyle = "#c4a574";
-    ctx.fillRect(2, 2, 28, 20);
-    ctx.fillStyle = "#3a2418";
-    ctx.fillRect(4, 4, 24, 16);
-    ctx.fillStyle = "#c4844a";
-    ctx.fillRect(8, 10, 6, 8);
-    ctx.fillStyle = "#1a6a38";
-    ctx.fillRect(16, 8, 8, 10);
-    ctx.fillStyle = "#f0d7a0";
-    ctx.fillRect(10, 8, 2, 2);
-  });
-}
-
-function neonSprite(): THREE.CanvasTexture {
-  return canvasTexture(48, 20, (ctx) => {
-    ctx.clearRect(0, 0, 48, 20);
-    ctx.fillStyle = "#2a1210";
-    ctx.fillRect(0, 0, 48, 20);
-    ctx.fillStyle = "#ff8a6a";
-    // Soft glass-and-olive mark, no lettering and no brand.
-    ctx.fillRect(8, 4, 2, 12);
-    ctx.fillRect(8, 4, 10, 2);
-    ctx.fillRect(16, 4, 2, 6);
-    ctx.fillRect(12, 10, 6, 2);
-    ctx.fillRect(14, 12, 2, 4);
-    ctx.fillRect(28, 6, 12, 2);
-    ctx.fillRect(28, 6, 2, 8);
-    ctx.fillRect(38, 6, 2, 8);
-    ctx.fillRect(30, 12, 8, 2);
-    ctx.fillStyle = "#fff4d2";
-    ctx.fillRect(9, 5, 1, 2);
-    ctx.fillRect(29, 7, 1, 2);
-  });
-}
-
-function counterSprite(): THREE.CanvasTexture {
-  return canvasTexture(96, 32, (ctx, width, height) => {
-    ctx.fillStyle = "#5a3420";
-    ctx.fillRect(0, 8, width, height - 8);
-    ctx.fillStyle = "#c4844a";
-    ctx.fillRect(0, 6, width, 3);
-    ctx.fillStyle = "#3a2418";
-    ctx.fillRect(0, 9, width, 2);
-    for (let x = 6; x < width; x += 18) {
-      ctx.fillStyle = "#2a1810";
-      ctx.fillRect(x, 22, 8, 10);
-      ctx.fillStyle = "#6a3020";
-      ctx.fillRect(x + 1, 18, 6, 5);
-    }
-    // Two tap handles behind the counter, then a pint, a tumbler, and a short glass.
-    ctx.fillStyle = "#d7c4a4";
-    ctx.fillRect(8, 0, 2, 8);
-    ctx.fillRect(6, 0, 6, 2);
-    ctx.fillRect(78, 0, 2, 8);
-    ctx.fillRect(76, 0, 6, 2);
-    // Pint, tumbler with ice, and a short whisky glass on the lit ledge.
-    ctx.fillStyle = "#d7e2e6";
-    ctx.fillRect(16, 0, 7, 7);
-    ctx.fillStyle = "#e8b878";
-    ctx.fillRect(17, 3, 5, 4);
-    ctx.fillStyle = "#fff4d2";
-    ctx.fillRect(17, 1, 1, 3);
-    ctx.fillStyle = "#c8d4d8";
-    ctx.fillRect(38, 1, 6, 6);
-    ctx.fillStyle = "#f4efe4";
-    ctx.fillRect(39, 2, 2, 2);
-    ctx.fillRect(42, 3, 1, 2);
-    ctx.fillStyle = "#c47828";
-    ctx.fillRect(60, 2, 5, 5);
-    ctx.fillStyle = "#fff4d2";
-    ctx.fillRect(61, 3, 1, 2);
-    // Coaster under the pint.
-    ctx.fillStyle = "#6a3020";
-    ctx.fillRect(15, 7, 9, 1);
+function pictureSprite(seed: number): THREE.CanvasTexture {
+  return canvasTexture(40, 30, (ctx) => {
+    ctx.fillStyle = "#1a1210";
+    ctx.fillRect(0, 0, 40, 30);
+    ctx.fillStyle = "#8a6840";
+    ctx.fillRect(1, 1, 38, 28);
+    ctx.fillStyle = seed % 2 === 0 ? "#2a1014" : "#1c1418";
+    ctx.fillRect(3, 3, 34, 24);
+    ctx.fillStyle = "#6a3030";
+    ctx.fillRect(8, 12, 10, 12);
+    ctx.fillStyle = "#3a2824";
+    ctx.fillRect(20, 8, 12, 16);
+    ctx.fillStyle = "#c4a070";
+    ctx.fillRect(11, 10, 3, 3);
   });
 }
 
 function floorTexture(): THREE.CanvasTexture {
   return canvasTexture(64, 64, (ctx) => {
-    ctx.fillStyle = "#5a3420";
+    ctx.fillStyle = "#1a1012";
     ctx.fillRect(0, 0, 64, 64);
     for (let y = 0; y < 64; y += 8) {
-      ctx.fillStyle = y % 16 === 0 ? "#6e4024" : "#4a2e1c";
+      ctx.fillStyle = y % 16 === 0 ? "#221418" : "#160e10";
       ctx.fillRect(0, y, 64, 7);
     }
+  });
+}
+
+/** Loose brushstroke figure. Every person carries one small red accent. */
+function painterTexture(seed: number): THREE.CanvasTexture {
+  return canvasTexture(96, 192, (ctx, width, height) => {
+    ctx.clearRect(0, 0, width, height);
+    const ink = ["#121014", "#1a181c", "#222024", "#2a282c", "#161418", "#1e1c20"][seed % 6]!;
+    const mid = ["#343238", "#3e3c42", "#2c2a30"][seed % 3]!;
+    const red = ["#9a2834", "#b03840", "#7a2030", "#c04848"][seed % 4]!;
+    const stroke = (x: number, y: number, w: number, h: number, color: string, tilt: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    stroke(38, 148, 9, 32, ink, -0.1);
+    stroke(58, 150, 9, 30, mid, 0.12);
+    stroke(48, 96, 20, 38, ink, (seed % 5) * 0.04 - 0.08);
+    stroke(48, 72, 24, 14, mid, 0.05);
+    stroke(26, 92, 7, 24, ink, 0.42);
+    stroke(70, 88, 7, 22, mid, -0.36);
+    stroke(49, 42, 13, 16, ink, 0.04);
+    stroke(49, 28, 14, 10, mid, -0.06);
+    const accent = seed % 5;
+    if (accent === 0) stroke(48, 70, 3.2, 16, red, 0.02);
+    else if (accent === 1) stroke(48, 62, 12, 4.5, red, 0.1);
+    else if (accent === 2) stroke(34, 76, 6, 10, red, 0.22);
+    else if (accent === 3) stroke(70, 104, 5, 4.5, red, 0);
+    else {
+      stroke(74, 96, 4.5, 8, red, 0.12);
+      stroke(74, 88, 3, 2.4, "#e4d4bc", 0);
+    }
+    for (let i = 0; i < 10; i++) {
+      stroke(22 + ((seed * 7 + i * 11) % 52), 30 + ((seed * 5 + i * 13) % 130), 3.2, 5.2, i % 2 ? mid : ink, i * 0.18);
+    }
+  });
+}
+
+function bartenderTexture(): THREE.CanvasTexture {
+  return canvasTexture(80, 140, (ctx, width, height) => {
+    ctx.clearRect(0, 0, width, height);
+    const stroke = (x: number, y: number, w: number, h: number, color: string, tilt: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    stroke(34, 108, 8, 22, "#161416", -0.06);
+    stroke(48, 110, 8, 20, "#1e1c1e", 0.08);
+    stroke(40, 72, 16, 28, "#1a181a", 0.02);
+    stroke(40, 78, 13, 22, "#8a2430", 0.04);
+    stroke(40, 52, 15, 8, "#2a282a", 0);
+    stroke(24, 64, 5, 16, "#1a181a", 0.4);
+    stroke(58, 58, 5, 14, "#222022", -0.55);
+    stroke(62, 46, 3, 7, "#c4a070", -0.2);
+    stroke(41, 32, 10, 12, "#1c1a1c", 0.04);
+    stroke(41, 22, 11, 7, "#2a282c", -0.05);
+    stroke(40, 48, 2.4, 8, "#c4a070", 0);
   });
 }
 
@@ -208,118 +187,55 @@ function wall(map: THREE.CanvasTexture, width: number, height: number): THREE.Me
   );
 }
 
-function cloth(color: string): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.02, fog: false });
+function solid(color: string): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color, fog: false });
 }
 
 function makePatron(seed: number): Patron {
   const body = new THREE.Group();
-  const shirts = ["#2c3a52", "#5a2828", "#243c30", "#3e3224", "#322844", "#4a3428", "#2a3a40", "#4a2838"];
-  const pants = ["#1c1410", "#161c22", "#221810", "#141210", "#1a1814", "#241c16", "#181410", "#201814"];
-  const skins = ["#d4a078", "#a56b48", "#ebc49a", "#8a5a3c", "#c9926c", "#b87a52", "#e0b48a", "#9a6244"];
-  const hairs = ["#1a100c", "#3a2418", "#6a4a28", "#241810", "#4a3020", "#8a6a40", "#2a1810", "#5a4030"];
-  const shirt = cloth(shirts[seed % shirts.length]!);
-  const pant = cloth(pants[seed % pants.length]!);
-  const skin = cloth(skins[seed % skins.length]!);
-  const hairMat = cloth(hairs[seed % hairs.length]!);
-  const rim = new THREE.MeshBasicMaterial({ color: "#e0a060", transparent: true, opacity: 0.28, fog: false });
-  const wide = 0.22 + (seed % 4) * 0.035;
-  const tall = 0.5 + (seed % 5) * 0.045;
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.05, tall + 0.1, 0.03), rim);
-  glow.position.set(0, 0.3 + tall * 0.5, -0.11);
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.48, wide * 0.56, tall, 8), shirt);
-  torso.position.y = 0.3 + tall * 0.5;
-  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(wide * 0.52, 8, 6), shirt);
-  shoulder.position.y = torso.position.y + tall * 0.38;
-  shoulder.scale.set(1.15, 0.42, 0.72);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.06, 8), skin);
-  neck.position.y = torso.position.y + tall * 0.5 + 0.02;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10), skin);
-  head.position.y = neck.position.y + 0.1;
-  head.scale.set(0.92, 1.08, 0.88);
-  const hairStyle = seed % 4;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.096, 10, 8), hairMat);
-  cap.position.y = head.position.y + (hairStyle === 1 ? 0.028 : 0.046);
-  cap.scale.set(1.02, hairStyle === 1 ? 0.38 : hairStyle === 2 ? 0.95 : 0.62, 0.98);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: "#1a120c", fog: false });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 5), eyeMat);
-  eyeL.position.set(-0.028, 0.01, 0.078);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.028;
-  head.add(eyeL, eyeR);
-  const fall =
-    hairStyle === 2
-      ? new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 8), hairMat)
-      : hairStyle === 3
-        ? new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), hairMat)
-        : null;
-  if (fall && hairStyle === 2) fall.position.set(0, head.position.y - 0.04, -0.07);
-  if (fall && hairStyle === 3) fall.position.set(0, head.position.y + 0.08, -0.02);
-  const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.5, 7), pant);
-  legL.position.set(-0.06, 0.25, 0);
-  const legR = legL.clone();
-  legR.position.x = 0.06;
-  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.38, 7), shirt);
-  armL.position.set(-(wide * 0.5 + 0.03), torso.position.y - 0.02, 0);
-  const armR = armL.clone();
-  armR.position.x = wide * 0.5 + 0.03;
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.028, 7, 6), skin);
-  hand.position.set(armR.position.x, armR.position.y - 0.2, 0.02);
-  body.add(glow, torso, shoulder, neck, head, cap, legL, legR, armL, armR, hand);
-  if (fall) body.add(fall);
-  if (seed % 2 === 0 || seed % 3 === 1) {
-    const drink = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.016, 0.065, 10),
-      new THREE.MeshStandardMaterial({
-        color: seed % 4 === 0 ? "#c47828" : "#e8c878",
-        roughness: 0.25,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.88,
-        fog: false,
-      }),
-    );
-    drink.position.set(wide * 0.5 + 0.08, torso.position.y - 0.08, 0.07);
-    body.add(drink);
-  }
-
+  const figure = sprite(painterTexture(seed), 0.52, 1.08);
+  figure.position.y = 0.54;
+  body.add(figure);
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.38, 18),
-    new THREE.MeshBasicMaterial({ color: "#120c09", transparent: true, opacity: 0.5, depthWrite: false, fog: false }),
+    new THREE.CircleGeometry(0.28, 16),
+    new THREE.MeshBasicMaterial({ color: "#3a2428", transparent: true, opacity: 0.62, depthWrite: false, fog: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.765;
-
-  const roles: Patron["role"][] = ["sit", "talk", "talk", "walk", "walk", "walk", "sit", "walk"];
-  return {
-    body,
-    shadow,
-    role: roles[seed % roles.length] ?? "walk",
-    speed: 0.14 + (seed % 5) * 0.028,
-    phase: seed * 1.7,
-    lane: seed % 3,
-    side: seed % 2 === 0 ? 1 : -1,
-  };
+  shadow.position.y = FLOOR_Y + 0.01;
+  const spots = [
+    { x: -2.3, z: 2.15, yaw: Math.PI },
+    { x: 0.4, z: 2.35, yaw: Math.PI },
+    { x: 2.1, z: 2.05, yaw: Math.PI * 0.85 },
+    { x: -2.1, z: -2.2, yaw: 0 },
+    { x: 0.2, z: -2.4, yaw: 0 },
+    { x: 2.2, z: -2.1, yaw: -0.4 },
+    { x: -3.15, z: 0.9, yaw: Math.PI / 2 },
+    { x: -3.05, z: -1.1, yaw: Math.PI / 2 },
+  ];
+  const spot = spots[seed % spots.length]!;
+  return { body, shadow, phase: seed * 1.7, homeX: spot.x, homeZ: spot.z, yaw: spot.yaw };
 }
 
-/** Dim bar around the table. Top view keeps the cloth clear and shows floor shadows. */
+/** Dim red-and-black speakeasy. Top view keeps the cloth clear and shows floor shadows. */
 export class BarRoom {
   readonly group = new THREE.Group();
   private readonly patrons: Patron[] = [];
   private readonly behindOnly = new THREE.Group();
+  private bartender: THREE.Group | null = null;
   private time = 0;
 
   constructor(quality: "high" | "low" = "high") {
     const panel = woodPanel();
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 14),
-      new THREE.MeshBasicMaterial({ map: floorTexture(), fog: false }),
-    );
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ map: floorTexture(), fog: false }));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.79;
+    floor.position.y = FLOOR_Y;
     this.group.add(floor);
 
-    // Far enough that the follow camera stays inside the room.
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), solid("#0a0608"));
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 2.55;
+    this.behindOnly.add(ceiling);
+
     const foot = wall(panel, 9.2, 3.6);
     foot.position.set(4.3, 0.8, 0);
     foot.rotation.y = -Math.PI / 2;
@@ -333,66 +249,17 @@ export class BarRoom {
     right.position.set(0, 0.8, -3.4);
     this.behindOnly.add(foot, head, left, right);
 
-    const shelves = shelfSprite();
-    const placeShelf = (x: number, z: number, yaw: number) => {
-      const mesh = sprite(shelves, 2.4, 1.15);
-      mesh.position.set(x, 0.85, z);
-      mesh.rotation.y = yaw;
-      this.behindOnly.add(mesh);
-    };
-    placeShelf(HALF_LENGTH + RAIL_THICKNESS + 0.68, 0, -Math.PI / 2);
-    placeShelf(0.2, HALF_WIDTH + RAIL_THICKNESS + 0.9, Math.PI);
-    placeShelf(-0.15, -(HALF_WIDTH + RAIL_THICKNESS + 0.9), 0);
-    placeShelf(0.2, 3.32, Math.PI);
-    placeShelf(-0.15, -3.32, 0);
-
-    const picture = sprite(pictureSprite(), 0.55, 0.42);
-    picture.position.set(-(HALF_LENGTH + RAIL_THICKNESS + 0.8), 1.15, 0.7);
-    picture.rotation.y = Math.PI / 2;
-    this.behindOnly.add(picture);
-    const pictureSide = sprite(pictureSprite(), 0.5, 0.38);
-    pictureSide.position.set(-1.3, 1.2, HALF_WIDTH + RAIL_THICKNESS + 0.9);
-    pictureSide.rotation.y = Math.PI;
-    this.behindOnly.add(pictureSide);
-
-    const neon = sprite(neonSprite(), 0.9, 0.38);
-    neon.position.set(1.15, 1.45, -(HALF_WIDTH + RAIL_THICKNESS + 0.9));
-    this.behindOnly.add(neon);
-    const neonFoot = sprite(neonSprite(), 0.85, 0.36);
-    neonFoot.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.68, 1.55, -1.35);
-    neonFoot.rotation.y = -Math.PI / 2;
-    this.behindOnly.add(neonFoot);
-
-    const counter = sprite(counterSprite(), 2.8, 0.85);
-    counter.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.42, 0.05, 0);
-    counter.rotation.y = -Math.PI / 2;
-    this.behindOnly.add(counter);
-
-    const ledge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.06, 2.6),
-      new THREE.MeshBasicMaterial({ color: "#e8b878", fog: false }),
-    );
-    ledge.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.38, 0.28, 0);
-    this.behindOnly.add(ledge);
-
-    // Detailed amber bottle on the foot ledge, with a pale label.
-    const bottle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.04, 0.2, 8),
-      new THREE.MeshBasicMaterial({ color: "#c47828", fog: false }),
-    );
-    bottle.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.34, 0.4, 0.55);
-    const neck = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.018, 0.08, 8),
-      new THREE.MeshBasicMaterial({ color: "#c47828", fog: false }),
-    );
-    neck.position.set(bottle.position.x, 0.53, bottle.position.z);
-    const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.05, 0.06),
-      new THREE.MeshBasicMaterial({ color: "#f0d7a0", fog: false }),
-    );
-    label.position.set(bottle.position.x - 0.038, 0.4, bottle.position.z);
-    label.rotation.y = -Math.PI / 2;
-    this.behindOnly.add(bottle, neck, label);
+    this.addCabinet(-0.2, 3.28, Math.PI);
+    this.addCabinet(-0.1, -3.28, 0);
+    this.addPicture(-1.6, 1.25, 3.26, Math.PI, 0);
+    this.addPicture(1.5, 1.22, -3.26, 0, 1);
+    this.addPicture(-4.16, 1.28, 1.15, Math.PI / 2, 2);
+    this.addCueRack(-4.16, -1.15);
+    this.addChair(-2.55, 2.35, 0.4);
+    this.addChair(2.45, 2.4, -0.5);
+    this.addChair(-2.6, -2.4, 2.6);
+    this.addChair(2.35, -2.45, 3.5);
+    this.addBarStation();
 
     for (let i = 0; i < 8; i++) {
       const patron = makePatron(i);
@@ -401,197 +268,161 @@ export class BarRoom {
       this.group.add(patron.shadow);
     }
 
-    const wood = new THREE.MeshStandardMaterial({ color: "#6a3c24", roughness: 0.62, fog: false });
-    const woodDark = new THREE.MeshStandardMaterial({ color: "#3a2216", roughness: 0.7, fog: false });
-    const brass = new THREE.MeshStandardMaterial({ color: "#c4a060", roughness: 0.35, metalness: 0.55, fog: false });
-    const barBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 2.7), woodDark);
-    barBody.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.72, -0.28, 0);
-    const barTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 2.82), wood);
-    barTop.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.72, 0.05, 0);
-    this.behindOnly.add(barBody, barTop);
-    for (const z of [-0.7, 0.15, 0.85]) {
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 12), wood);
-      stool.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.38, -0.42, z);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.36, 8), woodDark);
-      post.position.set(stool.position.x, -0.62, z);
-      this.behindOnly.add(stool, post);
-    }
-    for (const z of [-0.35, 0.35]) {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.16, 8), brass);
-      stem.position.set(HALF_LENGTH + RAIL_THICKNESS + 0.62, 0.16, z);
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.018), wood);
-      handle.position.set(stem.position.x, 0.26, z);
-      this.behindOnly.add(stem, handle);
-    }
-
-    const bottleColors = ["#c47828", "#1f6a3a", "#d7e2e6", "#8a3030", "#e0b060", "#3a5080"];
-    const addShelfBottle = (x: number, y: number, z: number, color: string, tall: number) => {
-      const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.032, tall, 8),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.08, fog: false }),
-      );
-      body.position.set(x, y + tall * 0.5, z);
-      const neck = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.01, 0.014, 0.05, 8),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.3, fog: false }),
-      );
-      neck.position.set(x, y + tall + 0.02, z);
-      this.behindOnly.add(body, neck);
-    };
-    for (let i = 0; i < 7; i++) {
-      addShelfBottle(HALF_LENGTH + RAIL_THICKNESS + 0.78, 0.72, -1.05 + i * 0.32, bottleColors[i % bottleColors.length]!, 0.16 + (i % 3) * 0.03);
-      addShelfBottle(-1.2 + i * 0.38, 0.78, HALF_WIDTH + RAIL_THICKNESS + 0.95, bottleColors[(i + 2) % bottleColors.length]!, 0.15 + (i % 2) * 0.04);
-      addShelfBottle(-1.1 + i * 0.36, 0.78, -(HALF_WIDTH + RAIL_THICKNESS + 0.95), bottleColors[(i + 4) % bottleColors.length]!, 0.14 + (i % 3) * 0.035);
-    }
-
-    for (const [x, z, yaw] of [
-      [-1.6, HALF_WIDTH + RAIL_THICKNESS + 0.92, Math.PI],
-      [1.5, -(HALF_WIDTH + RAIL_THICKNESS + 0.92), 0],
-      [-(HALF_LENGTH + RAIL_THICKNESS + 0.85), -0.9, Math.PI / 2],
-    ] as const) {
-      const lamp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06, 10, 8),
-        new THREE.MeshBasicMaterial({ color: "#ffd7a0", fog: false }),
-      );
-      lamp.position.set(x, 1.35, z);
-      const shade = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.09, 0.08, 10, 1, true),
-        new THREE.MeshStandardMaterial({ color: "#3d6a38", roughness: 0.6, side: THREE.DoubleSide, fog: false }),
-      );
-      shade.position.set(x, 1.4, z);
-      shade.rotation.y = yaw;
-      this.behindOnly.add(lamp, shade);
-    }
-
-    const labelMap = canvasTexture(64, 40, (ctx) => {
-      ctx.fillStyle = "#f3e2b8";
-      ctx.fillRect(0, 0, 64, 40);
-      ctx.fillStyle = "#6a3020";
-      ctx.fillRect(4, 4, 56, 2);
-      ctx.fillRect(4, 34, 56, 2);
-      ctx.fillStyle = "#3a2216";
-      ctx.font = "bold 11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("LANTERN", 32, 18);
-      ctx.font = "8px sans-serif";
-      ctx.fillText("AMBER", 32, 30);
-    });
-
-    const addGlass = (x: number, z: number, kind: "pint" | "tumbler" | "bottle", yaw = 0) => {
-      const coaster = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.07, 0.01, 18),
-        new THREE.MeshStandardMaterial({ color: "#5a3420", roughness: 0.8, fog: false }),
-      );
-      coaster.position.set(x, 0.318, z);
-      this.behindOnly.add(coaster);
-      if (kind === "bottle") {
-        const glassMat = new THREE.MeshStandardMaterial({
-          color: "#c47828",
-          roughness: 0.18,
-          metalness: 0.05,
-          transparent: true,
-          opacity: 0.82,
-          fog: false,
-        });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.2, 14), glassMat);
-        body.position.set(x, 0.43, z);
-        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 8), glassMat);
-        shoulder.position.set(x, 0.52, z);
-        shoulder.scale.set(1, 0.55, 1);
-        const neck = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.014, 0.018, 0.09, 10),
-          glassMat,
-        );
-        neck.position.set(x, 0.58, z);
-        const cap = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.016, 0.016, 0.018, 10),
-          new THREE.MeshStandardMaterial({ color: "#d7b48a", roughness: 0.4, metalness: 0.3, fog: false }),
-        );
-        cap.position.set(x, 0.632, z);
-        const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.062, 0.04),
-          new THREE.MeshBasicMaterial({ map: labelMap, fog: false }),
-        );
-        label.position.set(x + Math.sin(yaw) * 0.04, 0.43, z + Math.cos(yaw) * 0.04);
-        label.rotation.y = yaw;
-        this.behindOnly.add(body, shoulder, neck, cap, label);
-        return;
-      }
-      const tall = kind === "pint";
-      const glass = new THREE.Mesh(
-        new THREE.CylinderGeometry(tall ? 0.042 : 0.038, tall ? 0.03 : 0.032, tall ? 0.15 : 0.095, 16, 1, true),
-        new THREE.MeshStandardMaterial({
-          color: "#e7eef0",
-          roughness: 0.08,
-          metalness: 0.05,
-          transparent: true,
-          opacity: 0.28,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          fog: false,
-        }),
-      );
-      glass.position.set(x, tall ? 0.4 : 0.372, z);
-      const liquid = new THREE.Mesh(
-        new THREE.CylinderGeometry(tall ? 0.034 : 0.03, tall ? 0.026 : 0.028, tall ? 0.085 : 0.046, 14),
-        new THREE.MeshStandardMaterial({
-          color: tall ? "#d4923a" : "#b86a28",
-          roughness: 0.22,
-          transparent: true,
-          opacity: 0.9,
-          fog: false,
-        }),
-      );
-      liquid.position.set(x, tall ? 0.372 : 0.352, z);
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(tall ? 0.041 : 0.037, 0.004, 6, 18),
-        new THREE.MeshBasicMaterial({ color: "#fff6e4", fog: false }),
-      );
-      rim.rotation.x = Math.PI / 2;
-      rim.position.set(x, tall ? 0.474 : 0.418, z);
-      this.behindOnly.add(glass, liquid, rim);
-      if (kind === "tumbler") {
-        for (const [dx, dz, dy] of [[-0.01, 0.006, 0.378], [0.011, -0.004, 0.386], [0.0, 0.0, 0.392]] as const) {
-          const ice = new THREE.Mesh(
-            new THREE.BoxGeometry(0.02, 0.02, 0.02),
-            new THREE.MeshStandardMaterial({
-              color: "#f7fbff",
-              roughness: 0.15,
-              transparent: true,
-              opacity: 0.78,
-              fog: false,
-            }),
-          );
-          ice.position.set(x + dx, dy, z + dz);
-          ice.rotation.y = 0.4;
-          this.behindOnly.add(ice);
-        }
-      } else {
-        const foam = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.034, 0.034, 0.018, 14),
-          new THREE.MeshStandardMaterial({ color: "#f4efe4", roughness: 0.85, fog: false }),
-        );
-        foam.position.set(x, 0.422, z);
-        this.behindOnly.add(foam);
-      }
-    };
-    const side = HALF_WIDTH + RAIL_THICKNESS + 0.4;
-    addGlass(HALF_LENGTH + RAIL_THICKNESS + 0.36, -0.85, "pint");
-    addGlass(HALF_LENGTH + RAIL_THICKNESS + 0.36, -0.55, "tumbler");
-    addGlass(HALF_LENGTH + RAIL_THICKNESS + 0.36, 0.7, "bottle", -Math.PI / 2);
-    addGlass(0.62, side, "pint");
-    addGlass(0.28, side, "tumbler");
-    addGlass(-0.42, -side, "bottle", Math.PI);
-    addGlass(-0.08, -side, "pint");
-    addGlass(0.7, -side, "tumbler");
-
-    if (quality === "high") {
-      const glow = new THREE.PointLight("#ffc48a", 1.1, 4.2);
-      glow.position.set(1.4, 0.9, 0);
-      this.behindOnly.add(glow);
-    }
     this.group.add(this.behindOnly);
     if (quality === "low") this.flattenMaterials();
+  }
+
+  private addCabinet(x: number, z: number, yaw: number): void {
+    const cabinet = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 0.06), solid("#2a1014"));
+    back.position.set(0, 0.95, -0.08);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 1.0), solid("#c4844a"));
+    glow.position.set(0, 0.95, -0.04);
+    cabinet.add(back, glow);
+    const colors = ["#6a3020", "#1a3a28", "#3a1818", "#8a6840", "#2a2030", "#4a2018"];
+    for (let row = 0; row < 2; row++) {
+      const shelfY = 0.52 + row * 0.46;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.035, 0.22), solid("#1a1012"));
+      shelf.position.set(0, shelfY, 0.04);
+      cabinet.add(shelf);
+      for (let i = 0; i < 7; i++) {
+        const tall = 0.16 + ((i + row) % 3) * 0.03;
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, tall, 8), solid(colors[(i + row) % colors.length]!));
+        bottle.position.set(-0.9 + i * 0.3, shelfY + 0.018 + tall * 0.5, 0.04);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.045, 8), solid(colors[(i + row) % colors.length]!));
+        neck.position.set(bottle.position.x, shelfY + 0.018 + tall + 0.02, 0.04);
+        cabinet.add(bottle, neck);
+      }
+    }
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.2, 0.08), solid("#120c0e"));
+    frameL.position.set(-1.12, 0.95, 0.02);
+    const frameR = frameL.clone();
+    frameR.position.x = 1.12;
+    cabinet.add(frameL, frameR);
+    cabinet.position.set(x, 0, z);
+    cabinet.rotation.y = yaw;
+    this.behindOnly.add(cabinet);
+  }
+
+  private addPicture(x: number, y: number, z: number, yaw: number, seed: number): void {
+    const art = sprite(pictureSprite(seed), 0.62, 0.46);
+    art.position.set(x, y, z);
+    art.rotation.y = yaw;
+    const wash = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.7, 0.18),
+      new THREE.MeshBasicMaterial({ color: "#c4a070", transparent: true, opacity: 0.16, depthWrite: false, fog: false }),
+    );
+    wash.position.set(x, y + 0.32, z);
+    wash.rotation.y = yaw;
+    this.behindOnly.add(art, wash);
+  }
+
+  private addCueRack(x: number, z: number): void {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.7), solid("#1a1012"));
+    rack.position.set(x + 0.08, FLOOR_Y + 0.72, z);
+    this.behindOnly.add(rack);
+    for (let i = 0; i < 4; i++) {
+      const cue = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 1.2, 6), solid("#121012"));
+      cue.position.set(x + 0.1, FLOOR_Y + 0.6, z - 0.24 + i * 0.16);
+      this.behindOnly.add(cue);
+    }
+  }
+
+  private addChair(x: number, z: number, yaw: number): void {
+    const chair = new THREE.Group();
+    const leather = solid("#3a2c30");
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.5), leather);
+    seat.position.y = FLOOR_Y + 0.38;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.1), leather);
+    back.position.set(0, FLOOR_Y + 0.62, -0.22);
+    chair.add(seat, back);
+    for (const [lx, lz] of [
+      [-0.2, -0.18],
+      [0.2, -0.18],
+      [-0.2, 0.18],
+      [0.2, 0.18],
+    ] as const) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.05), solid("#0c0a0b"));
+      leg.position.set(lx, FLOOR_Y + 0.16, lz);
+      chair.add(leg);
+    }
+    // Tuft buttons sit on the back, not in the air.
+    for (const [tx, ty] of [
+      [-0.12, 0.08],
+      [0.12, 0.08],
+      [0, -0.06],
+    ] as const) {
+      const button = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), solid("#2a2224"));
+      button.position.set(tx, FLOOR_Y + 0.62 + ty, -0.16);
+      chair.add(button);
+    }
+    chair.position.set(x, 0, z);
+    chair.rotation.y = yaw;
+    this.behindOnly.add(chair);
+  }
+
+  private addBarStation(): void {
+    const front = HALF_LENGTH + RAIL_THICKNESS + 0.48;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 2.7), solid("#2a2024"));
+    counter.position.set(front + 0.24, FLOOR_Y + 0.36, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 2.82), solid("#3a2c30"));
+    top.position.set(front + 0.24, FLOOR_Y + 0.745, 0);
+    const under = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.03, 2.5),
+      new THREE.MeshBasicMaterial({ color: "#f0c888", fog: false }),
+    );
+    under.position.set(front - 0.02, FLOOR_Y + 0.62, 0);
+    this.behindOnly.add(counter, top, under);
+
+    for (const z of [-0.85, -0.28, 0.28, 0.85]) {
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.05, 12), solid("#161214"));
+      seat.position.set(front - 0.28, FLOOR_Y + 0.52, z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.5, 8), solid("#0c0a0b"));
+      post.position.set(front - 0.28, FLOOR_Y + 0.25, z);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 10), solid("#1a1416"));
+      foot.position.set(front - 0.28, FLOOR_Y + 0.02, z);
+      this.behindOnly.add(seat, post, foot);
+    }
+
+    const splash = wall(tilePanel(), 2.8, 1.35);
+    splash.position.set(3.35, 0.95, 0);
+    splash.rotation.y = -Math.PI / 2;
+    this.behindOnly.add(splash);
+
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 2.4), solid("#121012"));
+    rack.position.set(front + 0.42, 1.48, 0);
+    this.behindOnly.add(rack);
+    const bottleColors = ["#5a2818", "#1c3024", "#3a1418", "#6a5030", "#2a2030"];
+    for (let i = 0; i < 8; i++) {
+      const tall = 0.18 + (i % 3) * 0.03;
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, tall, 8), solid(bottleColors[i % bottleColors.length]!));
+      bottle.position.set(front + 0.42, 1.5 + tall * 0.5, -1.05 + i * 0.3);
+      this.behindOnly.add(bottle);
+    }
+    for (let i = 0; i < 6; i++) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), solid("#e4dcd0"));
+      stem.position.set(front + 0.28, 1.4, -0.9 + i * 0.36);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), solid("#efe6da"));
+      bowl.scale.set(1, 0.72, 1);
+      bowl.position.set(front + 0.28, 1.31, -0.9 + i * 0.36);
+      this.behindOnly.add(stem, bowl);
+    }
+
+    // A short glass and a bottle stand on the counter, not in the air.
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.07, 10), solid("#d0c8bc"));
+    glass.position.set(front + 0.1, FLOOR_Y + 0.81, 0.35);
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.16, 8), solid("#5a2818"));
+    bottle.position.set(front + 0.18, FLOOR_Y + 0.855, -0.2);
+    this.behindOnly.add(glass, bottle);
+
+    const bartender = new THREE.Group();
+    const figure = sprite(bartenderTexture(), 0.72, 1.38);
+    figure.position.y = 0.69;
+    bartender.add(figure);
+    bartender.position.set(front + 0.58, FLOOR_Y, 0.05);
+    bartender.rotation.y = -Math.PI / 2;
+    this.bartender = bartender;
+    this.behindOnly.add(bartender);
   }
 
   /** Phones draw the bar unlit so a slowed device can keep the table moving. */
@@ -619,66 +450,26 @@ export class BarRoom {
     this.behindOnly.visible = !top;
 
     for (const patron of this.patrons) {
-      const t = this.time * patron.speed + patron.phase;
-      let x: number;
-      let z: number;
-      if (patron.role === "sit") {
-        x = HALF_LENGTH + RAIL_THICKNESS + 0.22;
-        z = patron.side * 0.55;
-        patron.body.rotation.y = -Math.PI / 2;
-        patron.body.position.y = -0.92;
-      } else if (patron.role === "talk") {
-        x = HALF_LENGTH + RAIL_THICKNESS + 0.28;
-        z = patron.side * 0.72;
-        patron.body.rotation.y = patron.side > 0 ? -2.4 : 2.4;
-        patron.body.position.y = -0.78;
-      } else {
-        const span = 1.55;
-        const travel = ((t % (span * 2)) + span * 2) % (span * 2);
-        const going = travel < span;
-        const along = (going ? travel : span * 2 - travel) - span;
-        if (patron.lane === 0) {
-          x = HALF_LENGTH + RAIL_THICKNESS + 0.5;
-          z = along;
-          patron.body.rotation.y = going ? 0 : Math.PI;
-        } else if (patron.lane === 1) {
-          x = along * 0.7;
-          z = HALF_WIDTH + RAIL_THICKNESS + 0.55;
-          patron.body.rotation.y = going ? Math.PI / 2 : -Math.PI / 2;
-        } else {
-          x = along * 0.7;
-          z = -(HALF_WIDTH + RAIL_THICKNESS + 0.55);
-          patron.body.rotation.y = going ? -Math.PI / 2 : Math.PI / 2;
-        }
-        patron.body.position.y = -0.78;
-      }
-      patron.body.position.x = x;
-      patron.body.position.z = z;
-
-      // Top view shows the shadow on the floor around the table, drifting with the person.
-      const shadowX = top
-        ? Math.sin(t * 0.7 + patron.phase) * (HALF_LENGTH * 0.78)
-        : x;
-      const shadowZ = top
-        ? patron.side * (HALF_WIDTH + RAIL_THICKNESS + 0.34) + Math.cos(t * 0.55) * 0.08
-        : z;
-      patron.shadow.position.set(shadowX, -0.755, shadowZ);
-      patron.shadow.scale.setScalar(top ? 1.35 : 1);
-      patron.shadow.visible = true;
+      const t = this.time * 0.35 + patron.phase;
+      const sway = reducedMotion ? 0 : Math.sin(t) * 0.04;
+      const drift = reducedMotion ? 0 : Math.sin(t * 0.6) * 0.03;
+      patron.body.position.set(patron.homeX + drift, FLOOR_Y, patron.homeZ);
+      // Face the behind seat so the painted silhouette reads, not the thin edge.
+      patron.body.rotation.y = -Math.PI / 2 + (patron.yaw - Math.PI) * 0.08;
+      patron.body.rotation.z = sway;
       patron.body.visible = !top;
 
-      if (!reducedMotion) {
-        const limbs = patron.body.children;
-        const swing = patron.role === "walk" ? Math.sin(t * 6) * 0.35 : Math.sin(t * 1.4) * 0.12;
-        // glow, torso, head, cap, legL, legR, armL, armR
-        // glow, torso, shoulder, neck, head, cap, legL, legR, armL, armR, hand
-        if (limbs[6]) limbs[6].rotation.x = patron.role === "sit" ? 1.15 : swing;
-        if (limbs[7]) limbs[7].rotation.x = patron.role === "sit" ? 1.15 : -swing;
-        if (limbs[8]) limbs[8].rotation.x = patron.role === "talk" ? -0.55 + Math.sin(t * 2.2) * 0.35 : swing * 0.6;
-        if (limbs[9]) limbs[9].rotation.z = patron.role === "talk" ? Math.sin(t * 1.7) * 0.45 : 0;
-        if (patron.role === "sit" && limbs[5]) limbs[5].rotation.z = Math.sin(t * 1.1) * 0.06;
-        if (patron.role === "talk") patron.body.rotation.z = Math.sin(t * 0.8) * 0.04;
-      }
+      const shadowX = top ? patron.homeX * 0.55 + Math.sin(t * 0.7) * 0.08 : patron.body.position.x;
+      const shadowZ = top
+        ? Math.sign(patron.homeZ || 1) * (HALF_WIDTH + RAIL_THICKNESS + 0.34) + Math.cos(t * 0.55) * 0.06
+        : patron.body.position.z;
+      patron.shadow.position.set(shadowX, FLOOR_Y + 0.015, shadowZ);
+      patron.shadow.scale.setScalar(top ? 1.7 : 1);
+      patron.shadow.visible = true;
+    }
+
+    if (this.bartender && !reducedMotion) {
+      this.bartender.rotation.z = Math.sin(this.time * 1.3) * 0.03;
     }
   }
 }
