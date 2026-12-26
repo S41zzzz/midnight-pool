@@ -96,7 +96,7 @@ Friction also torques the ball, so the slip shrinks at `(7/2) μ_slide g`. A cen
 t = (2/7) |u| / (μ_slide g)
 ```
 
-and, if nothing else hits it, is travelling at about `5/7` of its launch speed. After that the ball rolls, and a smaller rolling resistance brings it to rest.
+and, if nothing else hits it, is travelling at about `5/7` of its launch speed. After that the ball rolls, and wool-baize rolling resistance of about `0.025` brings it to rest. The drawn ball turns with that travel, so the cloth contact stays still while the ball rolls.
 
 **Draw, follow, and english.** A level cue sets speed along the aim line. Hitting above or below centre sets topspin or backspin:
 

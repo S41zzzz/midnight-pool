@@ -165,6 +165,7 @@ function simulateShot(table: TableState, shot: Shot): {
   railAfterContact: boolean;
   cueX: number;
   cueY: number;
+  contactTravel: number;
 } {
   const copy = cloneState(table);
   applyStrike(cueBall(copy), shot);
@@ -173,6 +174,14 @@ function simulateShot(table: TableState, shot: Shot): {
     absorbEvents(trace, events);
   });
   const cue = cueBall(copy);
+  const contacted = trace.firstContactId === null ? undefined : ballById(table, trace.firstContactId);
+  const landed = trace.firstContactId === null ? undefined : ballById(copy, trace.firstContactId);
+  const contactTravel =
+    !contacted || !landed
+      ? 0
+      : landed.pocketed
+        ? Number.POSITIVE_INFINITY
+        : Math.hypot(landed.x - contacted.x, landed.y - contacted.y);
   return {
     pocketed: trace.pocketed,
     firstContactId: trace.firstContactId,
@@ -180,8 +189,13 @@ function simulateShot(table: TableState, shot: Shot): {
     railAfterContact: trace.railAfterContact,
     cueX: cue.x,
     cueY: cue.y,
+    contactTravel,
   };
 }
+
+/** A ball frozen on a rail can take a straight hit and stay put. */
+const SAFETY_TRAVEL = 0.02;
+const SAFETY_CUTS = [0, 0.014, -0.014, 0.028, -0.028];
 
 function positionScore(table: TableState, match: MatchState, cueX: number, cueY: number): number {
   const next = cloneState(table);
@@ -296,7 +310,11 @@ function plannedFromCandidate(candidate: Candidate): PlannedShot {
   };
 }
 
-function* safetyShot(table: TableState, match: MatchState): Generator<PlannedShot, PlannedShot> {
+function* safetyShot(
+  table: TableState,
+  match: MatchState,
+  level: AiLevel,
+): Generator<PlannedShot, PlannedShot> {
   const cue = cueBall(table);
   const targets = legalTargets(match, table.balls)
     .map((id) => ballById(table, id))
@@ -306,48 +324,64 @@ function* safetyShot(table: TableState, match: MatchState): Generator<PlannedSho
   );
   targets.splice(4);
   const legal = new Set(legalTargets(match, table.balls));
+  // Easy already misses by a wide margin. A planned cut plus that error
+  // often hits nothing, so only the steadier levels cut a frozen ball free.
+  const cuts = level === "easy" ? [0] : SAFETY_CUTS;
   let best: PlannedShot | null = null;
   for (const object of targets) {
     const angle = Math.atan2(object.y - cue.y, object.x - cue.x);
     for (const speed of [1.8, 2.4, 3.1]) {
-      const shot: Shot = { angle, speed, tipX: 0, tipY: -0.05 };
+      for (const cut of cuts) {
+        const shot: Shot = { angle: angle + cut, speed, tipX: 0, tipY: -0.05 };
+        const result = simulateShot(table, shot);
+        const attempt: PlannedShot = { shot, kind: "escape", targetId: object.id, pocketId: null };
+        const moved = level === "easy" || result.contactTravel >= SAFETY_TRAVEL;
+        if (
+          result.firstContactId !== null &&
+          legal.has(result.firstContactId) &&
+          !result.cueScratched &&
+          moved &&
+          (result.railAfterContact || result.pocketed.some((id) => id !== 0))
+        ) {
+          const chosen: PlannedShot = { shot, kind: "safety", targetId: object.id, pocketId: null };
+          yield chosen;
+          return chosen;
+        }
+        if (
+          !best &&
+          result.firstContactId !== null &&
+          legal.has(result.firstContactId) &&
+          !result.cueScratched &&
+          moved
+        ) {
+          best = attempt;
+        }
+        yield best ?? attempt;
+      }
+    }
+  }
+  for (const object of targets) {
+    const angle = Math.atan2(object.y - cue.y, object.x - cue.x);
+    for (const cut of cuts) {
+      const shot: Shot = {
+        angle: angle + cut,
+        speed: 2.8,
+        tipX: 0,
+        tipY: 0,
+      };
       const result = simulateShot(table, shot);
       const attempt: PlannedShot = { shot, kind: "escape", targetId: object.id, pocketId: null };
       if (
         result.firstContactId !== null &&
         legal.has(result.firstContactId) &&
         !result.cueScratched &&
-        (result.railAfterContact || result.pocketed.some((id) => id !== 0))
+        (level === "easy" || result.contactTravel >= SAFETY_TRAVEL)
       ) {
-        const chosen: PlannedShot = { shot, kind: "safety", targetId: object.id, pocketId: null };
-        yield chosen;
-        return chosen;
-      }
-      if (
-        !best &&
-        result.firstContactId !== null &&
-        legal.has(result.firstContactId) &&
-        !result.cueScratched
-      ) {
-        best = attempt;
+        yield attempt;
+        return attempt;
       }
       yield best ?? attempt;
     }
-  }
-  for (const object of targets) {
-    const shot: Shot = {
-      angle: Math.atan2(object.y - cue.y, object.x - cue.x),
-      speed: 2.8,
-      tipX: 0,
-      tipY: 0,
-    };
-    const result = simulateShot(table, shot);
-    const attempt: PlannedShot = { shot, kind: "escape", targetId: object.id, pocketId: null };
-    if (result.firstContactId !== null && legal.has(result.firstContactId) && !result.cueScratched) {
-      yield attempt;
-      return attempt;
-    }
-    yield best ?? attempt;
   }
   const fallback = targets[0] ?? living(table).find((ball) => ball.id !== 0);
   return {
@@ -441,7 +475,7 @@ export function* planShotSteps(
       };
     }
   }
-  const safety = safetyShot(table, match);
+  const safety = safetyShot(table, match, level);
   let safetyStep = safety.next();
   while (!safetyStep.done) {
     bestSoFar = safetyStep.value;
@@ -466,20 +500,33 @@ export function shotWhenTimeRunsOut(
 }
 
 /** A legal contact shot used when planning runs out of time. */
-export function fallbackShot(table: TableState, match: MatchState): PlannedShot {
+export function fallbackShot(table: TableState, match: MatchState, level: AiLevel = "hard"): PlannedShot {
   const cue = cueBall(table);
   const targets = legalTargets(match, table.balls)
     .map((id) => ballById(table, id))
     .filter((ball): ball is Ball => Boolean(ball && !ball.pocketed));
   targets.sort((a, b) => Math.hypot(a.x - cue.x, a.y - cue.y) - Math.hypot(b.x - cue.x, b.y - cue.y));
   const object = targets[0] ?? living(table).find((ball) => ball.id !== 0);
+  const angle = object ? Math.atan2(object.y - cue.y, object.x - cue.x) : 0;
+  let shot: Shot = { angle, speed: 2.4, tipX: 0, tipY: 0 };
+  if (object) {
+    const cuts = level === "easy" ? [0] : SAFETY_CUTS;
+    for (const cut of cuts) {
+      const candidate: Shot = { angle: angle + cut, speed: 2.4, tipX: 0, tipY: 0 };
+      const result = simulateShot(table, candidate);
+      if (
+        result.firstContactId !== null &&
+        legalTargets(match, table.balls).includes(result.firstContactId) &&
+        !result.cueScratched &&
+        (level === "easy" || result.contactTravel >= SAFETY_TRAVEL)
+      ) {
+        shot = candidate;
+        break;
+      }
+    }
+  }
   return {
-    shot: {
-      angle: object ? Math.atan2(object.y - cue.y, object.x - cue.x) : 0,
-      speed: 2.4,
-      tipX: 0,
-      tipY: 0,
-    },
+    shot,
     kind: "escape",
     targetId: object?.id ?? null,
     pocketId: null,

@@ -507,7 +507,7 @@ function startGame(): void {
     if (cpuTurn.plan) return;
     cpuTurn = storePlan(
       cpuTurn,
-      shotWhenTimeRunsOut(null, cpuBest, fallbackShot(table, match)),
+      shotWhenTimeRunsOut(null, cpuBest, fallbackShot(table, match, level)),
     );
     cpuSteps = null;
   };
@@ -539,7 +539,7 @@ function startGame(): void {
           // Keep the plan even when it arrives before the think pause ends.
           cpuTurn = storePlan(
             cpuTurn,
-            shotWhenTimeRunsOut(step.value, cpuBest, fallbackShot(table, match)),
+            shotWhenTimeRunsOut(step.value, cpuBest, fallbackShot(table, match, level)),
           );
           cpuSteps = null;
         }
@@ -591,7 +591,7 @@ function startGame(): void {
 
     if (cpuTurn.phase === "strike") {
       ensureComputerPlan();
-      const shot = cpuTurn.plan?.shot ?? fallbackShot(table, match).shot;
+      const shot = cpuTurn.plan?.shot ?? fallbackShot(table, match, level).shot;
       cpuTurn = idleComputerTurn();
       cpuSteps = null;
       cpuBest = null;
@@ -943,6 +943,8 @@ function startGame(): void {
       accumulator -= PHYSICS_DT;
       steps += 1;
     }
+    // Spin follows the physics time actually stepped, including final-ball slow motion.
+    const spinDt = steps * PHYSICS_DT;
     if (!shotActive) accumulator = 0;
 
     if (shotActive && !anyBallMoving(table.balls)) finishShot();
@@ -987,6 +989,7 @@ function startGame(): void {
         markLegal: groupsSet && humanTurn() && !shotActive && !placing,
       },
       rawDt,
+      spinDt,
     );
     requestAnimationFrame(frame);
   };

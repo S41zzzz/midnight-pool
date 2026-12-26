@@ -27,8 +27,12 @@ export const TABLE_WIDTH = 1.27;
 /** Sliding friction while the contact patch is still slipping on the cloth. */
 export const MU_SLIDE = 0.2;
 
-/** Rolling resistance once the ball is rolling without slip. */
-export const MU_ROLL = 0.011;
+/**
+ * Rolling resistance once the ball is rolling without slip.
+ * About 0.025 is ordinary wool baize: a rolling ball slows with some weight
+ * and stops, instead of drifting on like a puck on ice.
+ */
+export const MU_ROLL = 0.025;
 
 /** Spinning (drilling) friction that bleeds off vertical-axis spin. */
 export const MU_SPIN = 0.022;

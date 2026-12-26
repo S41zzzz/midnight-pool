@@ -81,6 +81,37 @@ describe("computer opponent", () => {
     }
   });
 
+  it("cuts a safety when a straight hit would leave a frozen ball on the rail", () => {
+    const table = createRack();
+    for (const ball of table.balls) ball.pocketed = ball.id !== 0 && ball.id !== 8 && ball.id !== 12;
+    const cue = cueBall(table);
+    const stripe = table.balls.find((ball) => ball.id === 12)!;
+    const eight = table.balls.find((ball) => ball.id === 8)!;
+    cue.x = 0.85;
+    cue.y = -0.5;
+    stripe.x = -1.24;
+    stripe.y = -0.5;
+    eight.x = 0.1;
+    eight.y = 0.35;
+    const match = {
+      ...openMatch(),
+      players: [
+        { name: "You", group: "solids" as const },
+        { name: "Computer", group: "stripes" as const },
+      ] as [
+        { name: string; group: "solids" },
+        { name: string; group: "stripes" },
+      ],
+    };
+    const plan = planShot(table, match, "hard", createRng(3));
+    const copy = cloneState(table);
+    applyStrike(cueBall(copy), plan.shot);
+    simulateUntilRest(copy, 8);
+    const landed = copy.balls.find((ball) => ball.id === 12)!;
+    const travel = landed.pocketed ? 1 : Math.hypot(landed.x - stripe.x, landed.y - stripe.y);
+    expect(travel).toBeGreaterThan(0.02);
+  });
+
   it("breaks toward the rack when it is the computer's break", () => {
     const table = createRack();
     const match = createMatch({ mode: "computer", breaker: 1 });

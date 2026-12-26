@@ -16,6 +16,7 @@ import { desiredBehindPose, easePose, keepSeatClear, type CameraPose } from "./b
 import { BarRoom } from "./bar";
 import type { AimGuide } from "../game/aimGuide";
 import { makeBallMaterial, makeBallTexture, makeClothTexture, makeEnvironment, makeWoodTexture } from "./textures";
+import { threeSpin } from "./roll";
 
 export interface PathLine {
   id: number;
@@ -624,7 +625,7 @@ export class PoolScene {
     return { x: hit.x, y: hit.z };
   }
 
-  sync(state: TableState, view: ViewState, dt: number): void {
+  sync(state: TableState, view: ViewState, dt: number, spinDt = dt): void {
     this.lastTable = state;
     if (view.cameraMode === "top") {
       this.applyTopCamera();
@@ -670,7 +671,7 @@ export class PoolScene {
           this.faceNumberToCamera(viewBall.mesh);
           viewBall.oriented = true;
         }
-        this.spinMesh(viewBall.mesh, ball, dt);
+        this.spinMesh(viewBall.mesh, ball, spinDt);
       }
     }
 
@@ -1052,8 +1053,9 @@ export class PoolScene {
 
   private spinMesh(mesh: THREE.Mesh, ball: Ball, dt: number): void {
     if (dt <= 0) return;
-    // Physics y is Three.js z, and physics vertical spin is Three.js y.
-    const axis = new THREE.Vector3(ball.wx, ball.wz, ball.wy);
+    // A ball that has already stopped has no spin left to apply.
+    const spin = threeSpin(ball);
+    const axis = new THREE.Vector3(spin.x, spin.y, spin.z);
     const speed = axis.length();
     if (speed < 1e-4) return;
     axis.multiplyScalar(1 / speed);

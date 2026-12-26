@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BALL_RADIUS, GRAVITY, MU_SLIDE } from "../../src/physics/constants";
+import { BALL_RADIUS, GRAVITY, MU_ROLL, MU_SLIDE } from "../../src/physics/constants";
 import { integrateBall, slipVelocity, slideTimeRemaining } from "../../src/physics/motion";
+import { stepFixed, tableAtRest } from "../../src/physics/world";
+import { stateOf } from "./helpers";
 import { applyStrike } from "../../src/physics/strike";
 import { ball } from "./helpers";
 
@@ -50,5 +52,23 @@ describe("slide to roll", () => {
     expect(slipVelocity(draw).speed).toBeLessThan(0.03);
     expect(draw.vx).toBeGreaterThan(0);
     expect(draw.vx).toBeLessThan(stun.vx - 0.15);
+  });
+
+  it("brings a rolling ball to rest in a few seconds instead of drifting like ice", () => {
+    const cue = ball({ id: 0, x: -1, y: 0 });
+    applyStrike(cue, { angle: 0, speed: 0.7, tipX: 0, tipY: 0.4 });
+    const startX = cue.x;
+    const state = stateOf([cue]);
+    let steps = 0;
+    while (!tableAtRest(state) && steps < 480 * 8) {
+      stepFixed(state);
+      steps += 1;
+    }
+    expect(tableAtRest(state)).toBe(true);
+    expect(steps / 480).toBeLessThan(3.6);
+    expect(cue.x - startX).toBeGreaterThan(0.7);
+    expect(cue.x - startX).toBeLessThan(1.3);
+    expect(MU_ROLL).toBeGreaterThanOrEqual(0.022);
+    expect(MU_ROLL).toBeLessThanOrEqual(0.028);
   });
 });
